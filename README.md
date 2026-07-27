@@ -1,0 +1,430 @@
+# Mandi Bhav WhatsApp Bot
+
+Production-ready backend foundation for a WhatsApp Mandi Bhav Bot.
+
+Sprint 1 established the Express and TypeScript service foundation. Sprint 2
+added a REST API for fetching mandi-price data from the official Government of
+India data source on `data.gov.in`. Sprint 3 adds a deterministic Hindi,
+Hinglish, and English message parser. Sprint 4 adds WhatsApp-ready multilingual
+response formatting for parsed conversation flows. Sprint 5 integrates Meta
+WhatsApp Cloud API webhooks and outbound text replies for the Meta test number.
+
+The project currently has no frontend, database, authentication, AI, paid BSP, or
+paid services.
+
+## Folder Structure
+
+```text
+src/
+├── cache/
+├── clients/
+│   └── dataGov.client.ts
+├── config/
+│   ├── env.ts
+│   └── constants.ts
+├── controllers/
+│   └── mandi.controller.ts
+├── errors/
+├── mappers/
+│   └── mandi.mapper.ts
+├── middleware/
+├── normalisers/
+├── parsers/
+├── routes/
+│   ├── health.routes.ts
+│   ├── message.routes.ts
+│   ├── mandi.routes.ts
+│   └── index.ts
+├── schemas/
+├── services/
+│   └── mandi.service.ts
+├── types/
+├── utils/
+├── app.ts
+└── server.ts
+```
+
+## Installation
+
+```bash
+npm install
+```
+
+## Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+NODE_ENV=development
+PORT=3000
+APP_NAME=Mandi Bhav WhatsApp Bot
+
+DATA_GOV_API_KEY=your_api_key
+DATA_GOV_RESOURCE_ID=your_resource_id
+DATA_GOV_BASE_URL=https://api.data.gov.in/resource
+DATA_GOV_DEFAULT_LIMIT=100
+DATA_GOV_TIMEOUT_MS=10000
+
+MANDI_CACHE_ENABLED=true
+MANDI_CACHE_TTL_SECONDS=300
+MANDI_CACHE_MAX_ENTRIES=100
+
+WHATSAPP_API_ENABLED=false
+WHATSAPP_GRAPH_API_VERSION=v20.0
+WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id
+WHATSAPP_BUSINESS_ACCOUNT_ID=your_business_account_id
+WHATSAPP_ACCESS_TOKEN=your_access_token
+WHATSAPP_VERIFY_TOKEN=your_custom_verify_token
+WHATSAPP_APP_SECRET=your_meta_app_secret
+WHATSAPP_API_BASE_URL=https://graph.facebook.com
+WHATSAPP_REQUEST_TIMEOUT_MS=10000
+WHATSAPP_MAX_RETRIES=2
+WHATSAPP_SIGNATURE_VALIDATION_ENABLED=true
+WHATSAPP_REPLY_CONTEXT_ENABLED=true
+WHATSAPP_DEDUP_TTL_SECONDS=600
+WHATSAPP_DEDUP_MAX_ENTRIES=1000
+WHATSAPP_DEBUG_LOGGING=false
+```
+
+Environment variables are loaded with `dotenv` and validated with `zod`. The
+application fails during startup if required values are missing or invalid.
+
+Never commit a real `DATA_GOV_API_KEY`. Use `.env.example` as the safe template.
+Never commit real Meta access tokens, app secrets, verify tokens, account IDs, or
+phone numbers.
+
+## Government API Setup
+
+1. Create or use an official `data.gov.in` API key.
+2. Locate the official mandi price dataset resource on `data.gov.in`.
+3. Copy only the resource ID into `DATA_GOV_RESOURCE_ID`.
+4. Keep `DATA_GOV_BASE_URL` as `https://api.data.gov.in/resource` unless the
+   official platform changes its API base URL.
+
+## Running Locally
+
+```bash
+npm run dev
+```
+
+The server starts on the port configured in `.env`.
+
+## API Endpoints
+
+### GET /
+
+Returns basic project status.
+
+```json
+{
+  "name": "Mandi Bhav WhatsApp Bot",
+  "status": "Running",
+  "version": "1.0.0"
+}
+```
+
+### GET /health
+
+Returns server health and runtime metadata.
+
+### GET /api/v1/mandi-prices
+
+Fetches normalized mandi prices from `data.gov.in`.
+
+Supported query parameters:
+
+```text
+commodity
+market
+state
+district
+limit
+offset
+```
+
+At least one of `commodity`, `market`, `state`, or `district` is required.
+`limit` defaults to `20` and must be between `1` and `100`. `offset` defaults to
+`0`.
+
+Examples:
+
+```bash
+curl "http://localhost:3000/api/v1/mandi-prices?commodity=Wheat&market=Indore"
+curl "http://localhost:3000/api/v1/mandi-prices?commodity=Onion&state=Maharashtra"
+curl "http://localhost:3000/api/v1/mandi-prices?commodity=Soyabean&district=Indore&limit=20"
+```
+
+Success responses include normalized prices, the actual source-data
+`arrivalDate`, `INR_PER_QUINTAL` as the unit, and metadata including source,
+pagination, fetch time, and cache status.
+
+No-result responses return HTTP `200` with an empty `prices` array.
+
+Common error responses:
+
+```json
+{
+  "success": false,
+  "message": "At least one search filter is required",
+  "errors": [
+    {
+      "field": "query",
+      "message": "Provide commodity, market, state or district"
+    }
+  ]
+}
+```
+
+```json
+{
+  "success": false,
+  "message": "Mandi data service timed out"
+}
+```
+
+Full endpoint documentation is available in [docs/mandi-api.md](docs/mandi-api.md).
+
+### POST /api/v1/messages/parse
+
+Parses Hindi, Hinglish, English, or mixed mandi-price messages into structured
+filters. This endpoint does not call the government API.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/messages/parse \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Indore mandi me gehu ka bhav"}'
+```
+
+### POST /api/v1/messages/search
+
+Parses a user message and searches mandi prices only when the query is complete.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/messages/search \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Wheat price in Indore mandi","limit":10}'
+```
+
+Full message API documentation is available in
+[docs/message-api.md](docs/message-api.md).
+
+### POST /api/v1/conversation/respond
+
+Parses a user message, searches mandi prices when enough information is present,
+and returns both structured data and WhatsApp-ready plain text.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/conversation/respond \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Indore mandi me gehu ka bhav","limit":3}'
+```
+
+Full conversation API documentation is available in
+[docs/conversation-api.md](docs/conversation-api.md).
+
+### GET /webhooks/whatsapp
+
+Meta webhook verification endpoint. It returns the raw `hub.challenge` as plain
+text when `hub.verify_token` matches `WHATSAPP_VERIFY_TOKEN`.
+
+### POST /webhooks/whatsapp
+
+Receives signed Meta WhatsApp webhook events. Text messages are processed through
+the existing conversation service, and the generated `replyText` is sent through
+Meta's Send Message API. Status events are parsed and logged safely.
+
+Webhook API documentation is available in
+[docs/whatsapp-webhook-api.md](docs/whatsapp-webhook-api.md).
+
+Meta test-number setup is available in
+[docs/meta-whatsapp-setup.md](docs/meta-whatsapp-setup.md).
+
+## Parser Overview
+
+The parser is deterministic and does not use AI, LLMs, paid translation APIs, or
+machine-learning services.
+
+Supported languages:
+
+- Hindi
+- Hinglish
+- English
+
+Supported intents:
+
+- `MANDI_PRICE`
+- `GREETING`
+- `HELP`
+- `UNKNOWN`
+
+Supported commodities include Wheat, Soybean, Onion, Potato, Mustard, Tomato,
+Maize, Rice, Paddy, Gram, Bajra, Cotton, Groundnut, Garlic, Ginger, Chilli, and
+Turmeric.
+
+Parser flow:
+
+1. Validate input.
+2. Preserve original message.
+3. Normalise text.
+4. Detect language.
+5. Detect intent.
+6. Detect commodity.
+7. Detect location.
+8. Determine missing fields.
+9. Calculate deterministic confidence.
+
+Incomplete mandi-price queries return guidance instead of errors. User
+preferences and conversation history are not stored. Hindi locations require
+dictionary mapping for reliable government API searches, and commodity/location
+dictionaries are designed to be extended.
+
+## Conversation Formatting
+
+The response formatter produces concise WhatsApp-ready plain text using simple
+mobile-friendly formatting: bold text, line breaks, short numbered lists, and a
+small number of emojis. It does not send WhatsApp messages.
+
+Supported reply languages:
+
+- Hindi
+- Hinglish
+- English
+
+Conversation statuses:
+
+- `DATA_FOUND`
+- `MULTIPLE_RESULTS`
+- `NO_DATA`
+- `NEEDS_CLARIFICATION`
+- `GUIDANCE`
+- `UNSUPPORTED_INTENT`
+- `EXTERNAL_SERVICE_ERROR`
+- `INVALID_INPUT`
+
+Prices use Indian number formatting, for example `₹2,350`. Dates preserve the
+actual source-data date and are never replaced with the current date. Older
+available data may include a short note that the date is shown above.
+
+Single matching results use a compact price card. Multiple results use a
+numbered list with a hard maximum of five shown records and a remaining-count
+message when more records are available.
+
+## WhatsApp Integration
+
+Sprint 5 uses Meta WhatsApp Cloud API directly.
+
+Flow:
+
+1. Meta sends webhook events to `POST /webhooks/whatsapp`.
+2. The backend verifies `X-Hub-Signature-256`.
+3. Incoming text is parsed by the Sprint 3 parser.
+4. The Sprint 4 conversation service generates WhatsApp-ready `replyText`.
+5. The WhatsApp client sends the reply through Meta's `/messages` endpoint.
+
+Only incoming text messages are supported. Message-status events are parsed and
+logged safely, but they do not trigger replies. Duplicate incoming message IDs
+are tracked in memory to avoid duplicate replies after webhook redelivery.
+
+Security controls:
+
+- Webhook signatures are validated with HMAC-SHA256.
+- Production refuses to start if signature validation is disabled.
+- Access tokens, app secrets, verify tokens, and full phone numbers are not logged.
+- Phone numbers are masked in logs.
+- There is no public arbitrary-send endpoint.
+- Manual send testing is available only through a local CLI script.
+
+## Cache Behaviour
+
+Sprint 2 uses a small in-memory cache only. Successful government API responses
+are cached by normalized filters, `limit`, and `offset`.
+
+Defaults:
+
+- TTL: 300 seconds
+- Maximum entries: 100
+- Errors and invalid requests are not cached
+
+Every uncached valid search calls the external government API. Data availability
+depends on the government source, and some mandis may not publish data every day.
+The API always returns the actual source-data date and does not label records as
+today unless the source date is today.
+
+## Manual Live API Verification
+
+After configuring real `DATA_GOV_API_KEY` and `DATA_GOV_RESOURCE_ID` values:
+
+```bash
+npm run verify:mandi-api
+```
+
+The script prints only safe summary information and never prints the API key.
+
+## Build
+
+```bash
+npm run build
+```
+
+Run the compiled server:
+
+```bash
+npm start
+```
+
+## Testing
+
+```bash
+npm test
+npm run test:watch
+npm run test:coverage
+npm run test:parser -- "Indore mandi me gehu ka bhav"
+npm run test:conversation -- "Indore mandi me gehu ka bhav" --mock
+npm run whatsapp:test-send -- 919999999999 "Test message"
+```
+
+All automated tests mock government API calls and never depend on the live
+government API.
+
+## Code Quality
+
+```bash
+npm run lint
+npm run format
+```
+
+## Current Limitations
+
+- No database or Redis cache.
+- Only Meta WhatsApp Cloud API test-number integration is implemented.
+- Only text messages are supported.
+- Hindi/Hinglish parser is deterministic and dictionary-based.
+- No frontend.
+- No authentication.
+- No AI or paid APIs are used.
+- User conversation state is not stored, so the bot cannot remember previous messages yet.
+- Duplicate webhook protection is in memory only and resets on server restart.
+- No broadcasts, proactive messages, or managed templates are supported.
+- No voice, image, document, location, reaction, or interactive messages are processed yet.
+- Temporary Meta access tokens expire.
+- Free hosting may have cold starts.
+- Every complete uncached conversation query still depends on the government mandi API.
+- Live data depends entirely on the official `data.gov.in` dataset.
+
+## WhatsApp Troubleshooting
+
+- Webhook verification failure: check callback URL, `WHATSAPP_API_ENABLED`, and verify token.
+- Invalid signature: check `WHATSAPP_APP_SECRET` and raw body handling.
+- Expired access token: generate a fresh temporary token or configure a system-user token.
+- Phone number not added as test recipient: add it in Meta WhatsApp API setup.
+- App not subscribed to events: subscribe to the `messages` webhook field.
+- Wrong Phone Number ID: copy the test number's Phone Number ID from Meta setup.
+- Government API unavailable: the bot returns a safe service-unavailable reply.
+- Free-hosting cold start: use a warm hosting option when testing webhooks.
+- Webhook receives events but reply is not delivered: check token permissions, Phone Number ID, and safe send logs.
+
+## Future Roadmap
+
+- Harden WhatsApp production operations after test-number validation.
+- Expand Hindi/Hinglish parser dictionaries with more commodities and locations.
+- Add persistence only when product requirements require it.

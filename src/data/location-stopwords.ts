@@ -1,0 +1,58 @@
+export const LOCATION_STOPWORDS = new Set([
+  'aaj',
+  'today',
+  'ka',
+  'ki',
+  'ke',
+  'me',
+  'mein',
+  'in',
+  'at',
+  'is',
+  'the',
+  'what',
+  'price',
+  'rate',
+  'bhav',
+  'bhaav',
+  'daam',
+  'mandi',
+  'market',
+  'batao',
+  'kitna',
+  'hai',
+  'fasal',
+  'भाव',
+  'का',
+  'की',
+  'के',
+  'में',
+  'मंडी',
+  'रेट',
+  'कीमत',
+  'दाम',
+  'आज',
+]);
+
+export type LocationAliasEntry = {
+  canonicalName: string;
+  aliases: string[];
+};
+
+export const LOCATION_ALIASES: LocationAliasEntry[] = [
+  { canonicalName: 'Indore', aliases: ['indore', 'इंदौर'] },
+  { canonicalName: 'Ujjain', aliases: ['ujjain', 'उज्जैन'] },
+  { canonicalName: 'Nashik', aliases: ['nashik', 'nasik', 'नासिक', 'नाशिक'] },
+  { canonicalName: 'Lasalgaon', aliases: ['lasalgaon', 'लासलगांव'] },
+  { canonicalName: 'Jaipur', aliases: ['jaipur', 'जयपुर'] },
+  { canonicalName: 'Delhi', aliases: ['delhi', 'दिल्ली'] },
+  { canonicalName: 'Azadpur', aliases: ['azadpur', 'आजादपुर'] },
+  { canonicalName: 'Pune', aliases: ['pune', 'पुणे'] },
+  { canonicalName: 'Mumbai', aliases: ['mumbai', 'मुंबई'] },
+  { canonicalName: 'Bhopal', aliases: ['bhopal', 'भोपाल'] },
+  { canonicalName: 'Lucknow', aliases: ['lucknow', 'लखनऊ'] },
+  { canonicalName: 'Kanpur', aliases: ['kanpur', 'कानपुर'] },
+  { canonicalName: 'Nagpur', aliases: ['nagpur', 'नागपुर'] },
+  { canonicalName: 'Ahmedabad', aliases: ['ahmedabad', 'अहमदाबाद'] },
+  { canonicalName: 'Surat', aliases: ['surat', 'सूरत'] },
+];

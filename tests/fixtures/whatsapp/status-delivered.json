@@ -1,0 +1,23 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "fake-business-account-id",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "statuses": [
+              {
+                "id": "wamid.fake-outbound-1",
+                "status": "delivered",
+                "timestamp": "1780000100",
+                "recipient_id": "919876543210"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

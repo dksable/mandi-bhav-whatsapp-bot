@@ -1,0 +1,16 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "fake-business-account-id",
+      "changes": [
+        {
+          "field": "account_update",
+          "value": {
+            "event": "unknown"
+          }
+        }
+      ]
+    }
+  ]
+}

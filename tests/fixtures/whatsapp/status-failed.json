@@ -1,0 +1,29 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "fake-business-account-id",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "statuses": [
+              {
+                "id": "wamid.fake-outbound-2",
+                "status": "failed",
+                "timestamp": "1780000101",
+                "recipient_id": "919876543210",
+                "errors": [
+                  {
+                    "code": 131000,
+                    "title": "Fake test error"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
