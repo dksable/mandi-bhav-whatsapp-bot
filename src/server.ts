@@ -3,10 +3,13 @@ import { createApp } from './app.js';
 import { logger } from './utils/logger.js';
 
 const app = createApp();
+const host = '0.0.0.0';
+const port = env.port;
 
-const server = app.listen(env.port, () => {
+const server = app.listen(port, host, () => {
   logger.info(`${env.appName} is running`, {
-    port: env.port,
+    host,
+    port,
     environment: env.nodeEnv,
   });
 });
