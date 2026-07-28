@@ -1,0 +1,34 @@
+export declare const hinglishTemplates: {
+    readonly title: (commodity: string, multiple: boolean) => string;
+    readonly mandiLabel: "Mandi";
+    readonly commodityLabel: "Fasal";
+    readonly varietyLabel: "Variety";
+    readonly gradeLabel: "Grade";
+    readonly minimumPriceLabel: "Minimum";
+    readonly maximumPriceLabel: "Maximum";
+    readonly modalPriceLabel: "Modal";
+    readonly rangeLabel: "Range";
+    readonly dataDateLabel: "Data date";
+    readonly dateLabel: "Date";
+    readonly sourceLabel: "Source";
+    readonly source: "data.gov.in";
+    readonly unit: "per quintal";
+    readonly unavailable: "Available nahi hai";
+    readonly noData: "Is search ke liye mandi bhav nahi mila.";
+    readonly missingCommodity: "Kripya fasal ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly missingLocation: "Kripya mandi, city ya district ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly missingBoth: "Kripya fasal aur mandi ka naam likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly greeting: "Namaste 🙏\n\nMandi bhav dekhne ke liye fasal aur mandi ka naam likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly help: "*Mandi bhav kaise dekhein?*\n\nFasal aur mandi ka naam ek saath likhein.\n\nExamples:\n• Indore mandi gehu\n• Nashik mandi pyaz\n• Jaipur mandi sarson";
+    readonly unsupported: "Abhi main sirf mandi bhav bata sakta hoon.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly timeout: "Mandi data service se response aane me zyada time lag raha hai.\n\nKripya thodi der baad dobara try karein.";
+    readonly externalUnavailable: "Mandi bhav service abhi available nahi hai.\n\nKripya thodi der baad dobara try karein.";
+    readonly genericError: "Mandi bhav reply banate waqt kuch problem hui.\n\nKripya thodi der baad dobara try karein.";
+    readonly retryLater: "Kripya thodi der baad dobara try karein.";
+    readonly additionalResults: (count: number) => string;
+    readonly refineSearchSuggestion: "Mandi, district ya fasal ka exact naam likhein.";
+    readonly staleDataWarning: "ℹ️ Ye latest available data hai; date upar di gayi hai.";
+    readonly examples: {
+        readonly exact: "Example: Indore mandi gehu ka bhav";
+    };
+};

@@ -1,0 +1,19 @@
+import type { MandiPricesResult, MandiQuery } from '../types/mandi.types.js';
+type ServiceOptions = {
+    requestId: string;
+};
+type DataGovPriceClient = {
+    fetchMandiPrices(options: {
+        requestId: string;
+        query: MandiQuery;
+    }): Promise<{
+        records: Array<Record<string, unknown>>;
+    }>;
+};
+export declare class MandiService {
+    private readonly dataGovClient;
+    constructor(dataGovClient?: DataGovPriceClient);
+    getMandiPrices(query: MandiQuery, options: ServiceOptions): Promise<MandiPricesResult>;
+}
+export declare const clearMandiPriceCache: () => void;
+export {};

@@ -384,7 +384,8 @@ Health Check Path: /health
 
 The start command runs `node dist/server.js`, so the build command must create
 the `dist/` folder first. This repo also includes `render.yaml` with those
-settings.
+settings. The compiled `dist/` output is committed as a fallback for existing
+Render services that still run only `npm start`.
 
 Required Render environment variables:
 

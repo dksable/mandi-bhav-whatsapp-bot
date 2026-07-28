@@ -1,0 +1,34 @@
+export declare const englishTemplates: {
+    readonly title: (commodity: string, multiple: boolean) => string;
+    readonly mandiLabel: "Market";
+    readonly commodityLabel: "Commodity";
+    readonly varietyLabel: "Variety";
+    readonly gradeLabel: "Grade";
+    readonly minimumPriceLabel: "Minimum";
+    readonly maximumPriceLabel: "Maximum";
+    readonly modalPriceLabel: "Modal";
+    readonly rangeLabel: "Range";
+    readonly dataDateLabel: "Data date";
+    readonly dateLabel: "Date";
+    readonly sourceLabel: "Source";
+    readonly source: "data.gov.in";
+    readonly unit: "per quintal";
+    readonly unavailable: "Unavailable";
+    readonly noData: "No mandi price data was found for this search.";
+    readonly missingCommodity: "Please provide the commodity name.\n\nExample:\nWheat price in Indore mandi";
+    readonly missingLocation: "Please provide the market, city or district name.\n\nExample:\nWheat price in Indore mandi";
+    readonly missingBoth: "Please provide the commodity and market name.\n\nExample:\nWheat price in Indore mandi";
+    readonly greeting: "Hello 👋\n\nEnter the commodity and market name to check mandi prices.\n\nExample:\nWheat price in Indore mandi";
+    readonly help: "*How to check mandi prices*\n\nEnter the commodity and market name together.\n\nExamples:\n• Wheat Indore mandi\n• Onion Nashik market\n• Mustard Jaipur mandi";
+    readonly unsupported: "Currently, I can only provide mandi prices.\n\nExample:\nWheat price in Indore mandi";
+    readonly timeout: "The mandi data service is taking too long to respond.\n\nPlease try again later.";
+    readonly externalUnavailable: "The mandi price service is currently unavailable.\n\nPlease try again later.";
+    readonly genericError: "Something went wrong while preparing the mandi price reply.\n\nPlease try again later.";
+    readonly retryLater: "Please try again later.";
+    readonly additionalResults: (count: number) => string;
+    readonly refineSearchSuggestion: "Please enter the exact market, district or commodity name.";
+    readonly staleDataWarning: "ℹ️ This is the latest available data; the date is shown above.";
+    readonly examples: {
+        readonly exact: "Example: Wheat price in Indore mandi";
+    };
+};

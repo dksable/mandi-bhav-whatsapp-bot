@@ -1,0 +1,34 @@
+export declare const hindiTemplates: {
+    readonly title: (commodity: string, _multiple: boolean) => string;
+    readonly mandiLabel: "मंडी";
+    readonly commodityLabel: "फसल";
+    readonly varietyLabel: "किस्म";
+    readonly gradeLabel: "ग्रेड";
+    readonly minimumPriceLabel: "न्यूनतम भाव";
+    readonly maximumPriceLabel: "अधिकतम भाव";
+    readonly modalPriceLabel: "मॉडल भाव";
+    readonly rangeLabel: "भाव सीमा";
+    readonly dataDateLabel: "डेटा की तारीख";
+    readonly dateLabel: "तारीख";
+    readonly sourceLabel: "स्रोत";
+    readonly source: "data.gov.in";
+    readonly unit: "प्रति क्विंटल";
+    readonly unavailable: "उपलब्ध नहीं";
+    readonly noData: "इस खोज के लिए मंडी भाव उपलब्ध नहीं मिला।";
+    readonly missingCommodity: "कृपया फसल का नाम भी लिखें।\n\nउदाहरण:\nइंदौर मंडी में गेहूं का भाव";
+    readonly missingLocation: "कृपया मंडी, शहर या जिले का नाम भी लिखें।\n\nउदाहरण:\nइंदौर मंडी में गेहूं का भाव";
+    readonly missingBoth: "कृपया फसल और मंडी का नाम लिखें।\n\nउदाहरण:\nइंदौर मंडी में गेहूं का भाव";
+    readonly greeting: "नमस्ते 🙏\n\nमंडी भाव जानने के लिए फसल और मंडी का नाम लिखें।\n\nउदाहरण:\nइंदौर मंडी में गेहूं का भाव";
+    readonly help: "*मंडी भाव कैसे देखें?*\n\nफसल और मंडी का नाम एक साथ लिखें।\n\nउदाहरण:\n• इंदौर मंडी गेहूं\n• नाशिक मंडी प्याज\n• जयपुर मंडी सरसों";
+    readonly unsupported: "अभी मैं केवल मंडी भाव बता सकता हूं।\n\nउदाहरण:\nइंदौर मंडी में गेहूं का भाव";
+    readonly timeout: "मंडी डेटा सेवा से जवाब मिलने में समय लग रहा है।\n\nकृपया कुछ देर बाद दोबारा कोशिश करें।";
+    readonly externalUnavailable: "मंडी भाव सेवा अभी उपलब्ध नहीं है।\n\nकृपया कुछ देर बाद दोबारा कोशिश करें।";
+    readonly genericError: "मंडी भाव का जवाब बनाते समय समस्या हुई।\n\nकृपया कुछ देर बाद दोबारा कोशिश करें।";
+    readonly retryLater: "कृपया कुछ देर बाद दोबारा कोशिश करें।";
+    readonly additionalResults: (count: number) => string;
+    readonly refineSearchSuggestion: "कृपया मंडी, जिला या फसल का सही नाम लिखें।";
+    readonly staleDataWarning: "ℹ️ यह उपलब्ध नवीनतम डेटा है; तारीख ऊपर दी गई है।";
+    readonly examples: {
+        readonly exact: "उदाहरण: इंदौर मंडी गेहूं का भाव";
+    };
+};
