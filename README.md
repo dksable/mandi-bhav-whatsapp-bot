@@ -372,6 +372,39 @@ Run the compiled server:
 npm start
 ```
 
+## Render Deployment
+
+Use these Render settings:
+
+```text
+Build Command: npm ci --include=dev && npm run build
+Start Command: npm start
+Health Check Path: /health
+```
+
+The start command runs `node dist/server.js`, so the build command must create
+the `dist/` folder first. This repo also includes `render.yaml` with those
+settings.
+
+Required Render environment variables:
+
+```env
+NODE_ENV=production
+APP_NAME=Mandi Bhav WhatsApp Bot
+DATA_GOV_API_KEY=your_api_key
+DATA_GOV_RESOURCE_ID=your_resource_id
+DATA_GOV_BASE_URL=https://api.data.gov.in/resource
+DATA_GOV_DEFAULT_LIMIT=100
+DATA_GOV_TIMEOUT_MS=10000
+MANDI_CACHE_ENABLED=true
+MANDI_CACHE_TTL_SECONDS=300
+MANDI_CACHE_MAX_ENTRIES=100
+WHATSAPP_API_ENABLED=false
+WHATSAPP_SIGNATURE_VALIDATION_ENABLED=true
+```
+
+Render provides `PORT` automatically for web services.
+
 ## Testing
 
 ```bash

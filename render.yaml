@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: mandi-bhav-whatsapp-bot
+    env: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: APP_NAME
+        value: Mandi Bhav WhatsApp Bot
+      - key: DATA_GOV_API_KEY
+        sync: false
+      - key: DATA_GOV_RESOURCE_ID
+        sync: false
+      - key: DATA_GOV_BASE_URL
+        value: https://api.data.gov.in/resource
+      - key: DATA_GOV_DEFAULT_LIMIT
+        value: 100
+      - key: DATA_GOV_TIMEOUT_MS
+        value: 10000
+      - key: MANDI_CACHE_ENABLED
+        value: true
+      - key: MANDI_CACHE_TTL_SECONDS
+        value: 300
+      - key: MANDI_CACHE_MAX_ENTRIES
+        value: 100
+      - key: WHATSAPP_API_ENABLED
+        value: false
+      - key: WHATSAPP_SIGNATURE_VALIDATION_ENABLED
+        value: true
