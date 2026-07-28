@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mandiQuerySchema } from '../../src/schemas/mandi-query.schema.js';
+import {
+  mandiDistrictQuerySchema,
+  mandiLatestQuerySchema,
+  mandiMarketQuerySchema,
+  mandiQuerySchema,
+  mandiSearchQuerySchema,
+} from '../../src/schemas/mandi-query.schema.js';
 
 describe('mandiQuerySchema', () => {
   it('accepts commodity only', () => {
@@ -57,6 +63,61 @@ describe('mandiQuerySchema', () => {
       commodity: 'Wheat',
       offset: '-1',
     });
+
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('government mandi endpoint query schemas', () => {
+  it('uses configured defaults for latest prices', () => {
+    const result = mandiLatestQuerySchema.safeParse({});
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({
+      limit: 10,
+      offset: 0,
+    });
+  });
+
+  it('requires commodity for search', () => {
+    const result = mandiSearchQuerySchema.safeParse({ market: 'Indore' });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('trims search filters', () => {
+    const result = mandiSearchQuerySchema.safeParse({
+      commodity: ' Wheat ',
+      state: ' Madhya Pradesh ',
+      district: ' Indore ',
+      market: ' Indore ',
+      limit: '5',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({
+      commodity: 'Wheat',
+      state: 'Madhya Pradesh',
+      district: 'Indore',
+      market: 'Indore',
+      limit: 5,
+    });
+  });
+
+  it('requires market for market endpoint', () => {
+    const result = mandiMarketQuerySchema.safeParse({ state: 'Maharashtra' });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('requires district for district endpoint', () => {
+    const result = mandiDistrictQuerySchema.safeParse({ state: 'Maharashtra' });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects limit above 100', () => {
+    const result = mandiLatestQuerySchema.safeParse({ limit: 101 });
 
     expect(result.success).toBe(false);
   });

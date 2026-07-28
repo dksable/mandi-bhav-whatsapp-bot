@@ -3,6 +3,8 @@ export type MandiQuery = {
   market?: string | undefined;
   state?: string | undefined;
   district?: string | undefined;
+  variety?: string | undefined;
+  grade?: string | undefined;
   limit: number;
   offset: number;
 };
@@ -12,6 +14,8 @@ export type MandiSearchFilters = {
   market?: string | undefined;
   state?: string | undefined;
   district?: string | undefined;
+  variety?: string | undefined;
+  grade?: string | undefined;
 };
 
 export type MandiPrice = {
@@ -35,6 +39,31 @@ export type MandiPricesResult = {
   query: MandiSearchFilters;
   count: number;
   prices: MandiPrice[];
+  limit: number;
+  offset: number;
+  cache: CacheStatus;
+  fetchedAt: string;
+};
+
+export type GovernmentMandiPrice = {
+  commodity: string;
+  variety: string | null;
+  market: string;
+  district: string;
+  state: string;
+  price: {
+    min: number;
+    max: number;
+    modal: number;
+  };
+  arrivalDate: string;
+  grade: string | null;
+};
+
+export type GovernmentMandiPricesResult = {
+  query: MandiSearchFilters;
+  count: number;
+  prices: GovernmentMandiPrice[];
   limit: number;
   offset: number;
   cache: CacheStatus;

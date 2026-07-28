@@ -10,5 +10,6 @@ export declare class DataGovClient {
     constructor(httpClient?: AxiosInstance);
     fetchMandiPrices(options: DataGovClientOptions): Promise<DataGovResponse>;
     private buildParams;
+    private buildLoggableRequestUrl;
 }
 export {};

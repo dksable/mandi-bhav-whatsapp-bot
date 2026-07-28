@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { env } from '../config/env.js';
 const optionalTrimmedString = z.preprocess((value) => (typeof value === 'string' ? value.trim() : value), z.string().min(1).optional());
+const requiredTrimmedString = z.preprocess((value) => (typeof value === 'string' ? value.trim() : value), z.string().min(1));
 const integerQueryParam = (min, max, defaultValue) => {
     const numericSchema = max === undefined
         ? z.coerce.number().int().min(min)
@@ -12,12 +14,19 @@ export const mandiQuerySchema = z
     market: optionalTrimmedString,
     state: optionalTrimmedString,
     district: optionalTrimmedString,
+    variety: optionalTrimmedString,
+    grade: optionalTrimmedString,
     limit: integerQueryParam(1, 100, 20),
     offset: integerQueryParam(0, undefined, 0),
 })
     .strict()
     .superRefine((query, ctx) => {
-    if (!query.commodity && !query.market && !query.state && !query.district) {
+    if (!query.commodity &&
+        !query.market &&
+        !query.state &&
+        !query.district &&
+        !query.variety &&
+        !query.grade) {
         ctx.addIssue({
             code: 'custom',
             path: ['query'],
@@ -25,4 +34,31 @@ export const mandiQuerySchema = z
         });
     }
 });
+const mandiPaginationQuerySchema = z
+    .object({
+    limit: integerQueryParam(1, 100, env.dataGov.defaultLimit),
+    offset: integerQueryParam(0, undefined, 0),
+})
+    .strict();
+export const mandiLatestQuerySchema = mandiPaginationQuerySchema;
+export const mandiSearchQuerySchema = mandiPaginationQuerySchema
+    .extend({
+    commodity: requiredTrimmedString,
+    state: optionalTrimmedString,
+    district: optionalTrimmedString,
+    market: optionalTrimmedString,
+})
+    .strict();
+export const mandiMarketQuerySchema = mandiPaginationQuerySchema
+    .extend({
+    market: requiredTrimmedString,
+    state: optionalTrimmedString,
+})
+    .strict();
+export const mandiDistrictQuerySchema = mandiPaginationQuerySchema
+    .extend({
+    district: requiredTrimmedString,
+    state: optionalTrimmedString,
+})
+    .strict();
 //# sourceMappingURL=mandi-query.schema.js.map

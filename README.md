@@ -60,10 +60,10 @@ PORT=3000
 APP_NAME=Mandi Bhav WhatsApp Bot
 
 DATA_GOV_API_KEY=your_api_key
-DATA_GOV_RESOURCE_ID=your_resource_id
-DATA_GOV_BASE_URL=https://api.data.gov.in/resource
-DATA_GOV_DEFAULT_LIMIT=100
-DATA_GOV_TIMEOUT_MS=10000
+DATA_GOV_RESOURCE_ID=9ef84268-d588-465a-a308-a864a43d0070
+DATA_GOV_BASE_URL=https://api.data.gov.in
+DATA_GOV_DEFAULT_LIMIT=10
+DATA_GOV_TIMEOUT_MS=15000
 
 MANDI_CACHE_ENABLED=true
 MANDI_CACHE_TTL_SECONDS=300
@@ -96,9 +96,8 @@ phone numbers.
 ## Government API Setup
 
 1. Create or use an official `data.gov.in` API key.
-2. Locate the official mandi price dataset resource on `data.gov.in`.
-3. Copy only the resource ID into `DATA_GOV_RESOURCE_ID`.
-4. Keep `DATA_GOV_BASE_URL` as `https://api.data.gov.in/resource` unless the
+2. Use the official mandi price dataset resource ID in `DATA_GOV_RESOURCE_ID`.
+3. Keep `DATA_GOV_BASE_URL` as `https://api.data.gov.in` unless the
    official platform changes its API base URL.
 
 ## Running Locally
@@ -129,7 +128,7 @@ Returns server health and runtime metadata.
 
 ### GET /api/v1/mandi-prices
 
-Fetches normalized mandi prices from `data.gov.in`.
+Legacy endpoint that fetches normalized mandi prices from `data.gov.in`.
 
 Supported query parameters:
 
@@ -159,6 +158,39 @@ Success responses include normalized prices, the actual source-data
 pagination, fetch time, and cache status.
 
 No-result responses return HTTP `200` with an empty `prices` array.
+
+### GET /api/v1/mandi/latest
+
+Fetches latest mandi records without requiring filters.
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/latest?limit=10"
+```
+
+### GET /api/v1/mandi/search
+
+Searches mandi prices by required `commodity` and optional `state`, `district`,
+and `market`.
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/search?commodity=Wheat&state=Madhya%20Pradesh&district=Indore&market=Indore&limit=10"
+```
+
+### GET /api/v1/mandi/market
+
+Fetches prices for a required `market` and optional `state`.
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/market?market=Indore&state=Madhya%20Pradesh"
+```
+
+### GET /api/v1/mandi/district
+
+Fetches prices for a required `district` and optional `state`.
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/district?district=Indore&state=Madhya%20Pradesh"
+```
 
 Common error responses:
 
@@ -393,10 +425,10 @@ Required Render environment variables:
 NODE_ENV=production
 APP_NAME=Mandi Bhav WhatsApp Bot
 DATA_GOV_API_KEY=your_api_key
-DATA_GOV_RESOURCE_ID=your_resource_id
-DATA_GOV_BASE_URL=https://api.data.gov.in/resource
-DATA_GOV_DEFAULT_LIMIT=100
-DATA_GOV_TIMEOUT_MS=10000
+DATA_GOV_RESOURCE_ID=9ef84268-d588-465a-a308-a864a43d0070
+DATA_GOV_BASE_URL=https://api.data.gov.in
+DATA_GOV_DEFAULT_LIMIT=10
+DATA_GOV_TIMEOUT_MS=15000
 MANDI_CACHE_ENABLED=true
 MANDI_CACHE_TTL_SECONDS=300
 MANDI_CACHE_MAX_ENTRIES=100

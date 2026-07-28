@@ -97,8 +97,15 @@ describe('conversation formatters', () => {
   });
 
   it('does not add old data warning for current source date', () => {
+    const today = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date());
+
     const result = formatSingleMandiPrice(
-      mandiPrice({ arrivalDate: '28/07/2026' }),
+      mandiPrice({ arrivalDate: today }),
       parsedMessage(MessageLanguage.ENGLISH),
     );
 

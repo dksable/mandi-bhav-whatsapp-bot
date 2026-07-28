@@ -18,11 +18,11 @@ services:
       - key: DATA_GOV_RESOURCE_ID
         sync: false
       - key: DATA_GOV_BASE_URL
-        value: https://api.data.gov.in/resource
+        value: https://api.data.gov.in
       - key: DATA_GOV_DEFAULT_LIMIT
-        value: 100
+        value: 10
       - key: DATA_GOV_TIMEOUT_MS
-        value: 10000
+        value: 15000
       - key: MANDI_CACHE_ENABLED
         value: true
       - key: MANDI_CACHE_TTL_SECONDS

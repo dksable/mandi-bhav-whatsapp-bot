@@ -1,13 +1,19 @@
 # Mandi Price API
 
-## Endpoint
+## Endpoints
 
 ```http
 GET /api/v1/mandi-prices
+GET /api/v1/mandi/latest
+GET /api/v1/mandi/search
+GET /api/v1/mandi/market
+GET /api/v1/mandi/district
 ```
 
 Fetches mandi-price records from the official Government of India data source on
 `data.gov.in`, validates the external response, and returns normalized records.
+The `/api/v1/mandi-prices` endpoint is preserved for existing clients and
+WhatsApp flow compatibility.
 
 ## Query Parameters
 
@@ -26,11 +32,24 @@ Unsupported query parameters are rejected.
 Public filters map to government dataset fields:
 
 ```text
-commodity -> Commodity
-market    -> Market
-state     -> State
-district  -> District
+commodity -> filters[commodity]
+market    -> filters[market]
+state     -> filters[state.keyword]
+district  -> filters[district]
+variety   -> filters[variety]
+grade     -> filters[grade]
 ```
+
+New government endpoint query rules:
+
+| Endpoint                | Required filters | Optional filters                  |
+| ----------------------- | ---------------- | --------------------------------- |
+| `/api/v1/mandi/latest`  | None             | `limit`, `offset`                 |
+| `/api/v1/mandi/search`  | `commodity`      | `state`, `district`, `market`     |
+| `/api/v1/mandi/market`  | `market`         | `state`, `limit`, `offset`        |
+| `/api/v1/mandi/district`| `district`       | `state`, `limit`, `offset`        |
+
+For new government endpoints, `limit` defaults to `DATA_GOV_DEFAULT_LIMIT`.
 
 ## Curl Examples
 
@@ -44,6 +63,22 @@ curl "http://localhost:3000/api/v1/mandi-prices?commodity=Onion&state=Maharashtr
 
 ```bash
 curl "http://localhost:3000/api/v1/mandi-prices?commodity=Soyabean&district=Indore&limit=20"
+```
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/latest?limit=10"
+```
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/search?commodity=Wheat&state=Madhya%20Pradesh&district=Indore&market=Indore"
+```
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/market?market=Indore&state=Madhya%20Pradesh"
+```
+
+```bash
+curl "http://localhost:3000/api/v1/mandi/district?district=Indore&state=Madhya%20Pradesh"
 ```
 
 ## Postman-Ready Examples
@@ -63,6 +98,8 @@ X-Request-Id: local-debug-request
 ```
 
 ## Success Response
+
+Legacy `/api/v1/mandi-prices` response:
 
 ```json
 {
@@ -95,6 +132,47 @@ X-Request-Id: local-debug-request
   },
   "meta": {
     "limit": 20,
+    "offset": 0,
+    "source": "data.gov.in",
+    "fetchedAt": "2026-07-27T10:00:00.000Z",
+    "cache": "MISS"
+  }
+}
+```
+
+New `/api/v1/mandi/*` response:
+
+```json
+{
+  "success": true,
+  "message": "Mandi prices fetched successfully",
+  "data": {
+    "query": {
+      "commodity": "Wheat",
+      "market": "Indore",
+      "state": "Madhya Pradesh",
+      "district": "Indore"
+    },
+    "count": 1,
+    "prices": [
+      {
+        "commodity": "Wheat",
+        "variety": "Lokwan",
+        "market": "Indore",
+        "district": "Indore",
+        "state": "Madhya Pradesh",
+        "price": {
+          "min": 2350,
+          "max": 2520,
+          "modal": 2440
+        },
+        "arrivalDate": "27/07/2026",
+        "grade": "FAQ"
+      }
+    ]
+  },
+  "meta": {
+    "limit": 10,
     "offset": 0,
     "source": "data.gov.in",
     "fetchedAt": "2026-07-27T10:00:00.000Z",
@@ -172,7 +250,7 @@ Government API unavailable:
 ```json
 {
   "success": false,
-  "message": "Mandi data service is temporarily unavailable",
+  "message": "Government mandi service temporarily unavailable.",
   "requestId": "request-id"
 }
 ```
@@ -181,6 +259,7 @@ Government API unavailable:
 
 - API keys are read from environment variables only.
 - API keys are never returned in responses or logged intentionally.
+- Government request URLs are logged with `api-key` redacted.
 - No fake fallback prices are returned.
 - The API preserves the source `arrivalDate`.
 - This endpoint does not use a database.

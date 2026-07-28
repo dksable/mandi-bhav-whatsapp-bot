@@ -7,6 +7,7 @@ import {
 import type { MandiQuery } from '../types/mandi.types.js';
 import { ExternalServiceError } from '../errors/external-service-error.js';
 import { logger } from '../utils/logger.js';
+import { sanitizeUrlForLogging } from '../utils/safe-url.js';
 
 type DataGovClientOptions = {
   requestId: string;
@@ -17,6 +18,9 @@ type RequestParams = Record<string, string | number>;
 
 const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
 const MAX_RETRIES = 2;
+
+const normalizeBaseUrl = (baseUrl: string): string =>
+  baseUrl.replace(/\/+$/, '').replace(/\/resource$/u, '');
 
 const delay = async (ms: number): Promise<void> => {
   await new Promise((resolve) => {
@@ -69,7 +73,7 @@ export class DataGovClient {
     this.httpClient =
       httpClient ??
       axios.create({
-        baseURL: env.dataGov.baseUrl,
+        baseURL: normalizeBaseUrl(env.dataGov.baseUrl),
         timeout: env.dataGov.timeoutMs,
       });
   }
@@ -78,12 +82,21 @@ export class DataGovClient {
     options: DataGovClientOptions,
   ): Promise<DataGovResponse> {
     const params = this.buildParams(options.query);
+    const resourcePath = `/resource/${env.dataGov.resourceId}`;
+    const requestUrl = this.buildLoggableRequestUrl(resourcePath, params);
     const startedAt = Date.now();
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
       try {
+        logger.info('Government mandi API request started', {
+          requestId: options.requestId,
+          endpoint: '/api/v1/mandi',
+          url: requestUrl,
+          attempt: attempt + 1,
+        });
+
         const response = await this.httpClient.get<unknown>(
-          `/${env.dataGov.resourceId}`,
+          resourcePath,
           {
             params,
           },
@@ -94,7 +107,8 @@ export class DataGovClient {
         if (!parsedResponse.success) {
           logger.error('Invalid data.gov.in response shape', {
             requestId: options.requestId,
-            endpoint: '/api/v1/mandi-prices',
+            endpoint: '/api/v1/mandi',
+            url: requestUrl,
             responseTimeMs: Date.now() - startedAt,
           });
 
@@ -103,7 +117,9 @@ export class DataGovClient {
 
         logger.info('Government mandi API response received', {
           requestId: options.requestId,
-          endpoint: '/api/v1/mandi-prices',
+          endpoint: '/api/v1/mandi',
+          url: requestUrl,
+          statusCode: response.status,
           responseTimeMs: Date.now() - startedAt,
           rawRecordCount: parsedResponse.data.records.length,
         });
@@ -113,8 +129,10 @@ export class DataGovClient {
         if (error instanceof ExternalServiceError) {
           logger.error('Government mandi API failure', {
             requestId: options.requestId,
-            endpoint: '/api/v1/mandi-prices',
+            endpoint: '/api/v1/mandi',
+            url: requestUrl,
             category: error.category,
+            responseTimeMs: Date.now() - startedAt,
           });
 
           throw error;
@@ -125,11 +143,13 @@ export class DataGovClient {
 
           logger.error('Government mandi API failure', {
             requestId: options.requestId,
-            endpoint: '/api/v1/mandi-prices',
+            endpoint: '/api/v1/mandi',
+            url: requestUrl,
             category: externalError.category,
             statusCode: axios.isAxiosError(error)
               ? error.response?.status
               : undefined,
+            responseTimeMs: Date.now() - startedAt,
           });
 
           throw externalError;
@@ -137,7 +157,8 @@ export class DataGovClient {
 
         logger.warn('Retrying government mandi API request', {
           requestId: options.requestId,
-          endpoint: '/api/v1/mandi-prices',
+          endpoint: '/api/v1/mandi',
+          url: requestUrl,
           attempt: attempt + 1,
         });
 
@@ -157,10 +178,12 @@ export class DataGovClient {
     };
 
     const filterMap = {
-      commodity: 'Commodity',
-      market: 'Market',
-      state: 'State',
-      district: 'District',
+      commodity: 'commodity',
+      market: 'market',
+      state: 'state.keyword',
+      district: 'district',
+      variety: 'variety',
+      grade: 'grade',
     } as const;
 
     for (const [queryField, upstreamField] of Object.entries(filterMap)) {
@@ -172,5 +195,15 @@ export class DataGovClient {
     }
 
     return params;
+  }
+
+  private buildLoggableRequestUrl(path: string, params: RequestParams): string {
+    const searchParams = new URLSearchParams();
+
+    for (const [key, value] of Object.entries(params)) {
+      searchParams.set(key, String(value));
+    }
+
+    return sanitizeUrlForLogging(`${path}?${searchParams.toString()}`);
   }
 }

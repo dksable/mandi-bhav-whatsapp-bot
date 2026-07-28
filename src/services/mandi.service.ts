@@ -30,6 +30,8 @@ const normalizeSearchQuery = (query: MandiQuery): MandiQuery => ({
   ...(query.market ? { market: query.market.trim() } : {}),
   ...(query.state ? { state: query.state.trim() } : {}),
   ...(query.district ? { district: query.district.trim() } : {}),
+  ...(query.variety ? { variety: query.variety.trim() } : {}),
+  ...(query.grade ? { grade: query.grade.trim() } : {}),
   limit: query.limit,
   offset: query.offset,
 });
@@ -40,6 +42,8 @@ const normalizeQueryForCache = (query: MandiQuery): string =>
     market: query.market?.toLocaleLowerCase('en-IN') ?? null,
     state: query.state?.toLocaleLowerCase('en-IN') ?? null,
     district: query.district?.toLocaleLowerCase('en-IN') ?? null,
+    variety: query.variety?.toLocaleLowerCase('en-IN') ?? null,
+    grade: query.grade?.toLocaleLowerCase('en-IN') ?? null,
     limit: query.limit,
     offset: query.offset,
   });
@@ -189,6 +193,8 @@ export class MandiService {
         market: normalizedQuery.market,
         state: normalizedQuery.state,
         district: normalizedQuery.district,
+        variety: normalizedQuery.variety,
+        grade: normalizedQuery.grade,
       },
       count: prices.length,
       prices,

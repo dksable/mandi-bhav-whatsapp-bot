@@ -2,7 +2,7 @@ import { AppError } from './app-error.js';
 const messageByCategory = {
     AUTHENTICATION: 'Mandi data service authentication failed',
     TIMEOUT: 'Mandi data service timed out',
-    UNAVAILABLE: 'Mandi data service is temporarily unavailable',
+    UNAVAILABLE: 'Government mandi service temporarily unavailable.',
     BAD_GATEWAY: 'Mandi data service is temporarily unavailable',
 };
 const statusByCategory = {

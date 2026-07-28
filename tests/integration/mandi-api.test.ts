@@ -45,6 +45,19 @@ const errorBodySchema = z.object({
 });
 
 const parseBody = (text: string): unknown => JSON.parse(text) as unknown;
+const dataGovResourcePath = '/resource/9ef84268-d588-465a-a308-a864a43d0070';
+
+const expectLastDataGovRequest = (
+  expectedParams: Record<string, string | number>,
+): void => {
+  const calls = mocks.axiosGet.mock.calls as Array<
+    [string, { params: Record<string, string | number> }]
+  >;
+  const lastCall = calls.at(-1);
+
+  expect(lastCall?.[0]).toBe(dataGovResourcePath);
+  expect(lastCall?.[1].params).toMatchObject(expectedParams);
+};
 
 describe('GET /api/v1/mandi-prices', () => {
   beforeEach(() => {
@@ -148,7 +161,9 @@ describe('GET /api/v1/mandi-prices', () => {
 
     const body = errorBodySchema.parse(parseBody(response.text));
 
-    expect(body.message).toBe('Mandi data service is temporarily unavailable');
+    expect(body.message).toBe(
+      'Government mandi service temporarily unavailable.',
+    );
   });
 
   it('does not expose API credentials', async () => {
@@ -166,5 +181,130 @@ describe('GET /api/v1/mandi-prices', () => {
 
     expect(JSON.stringify(body)).not.toContain('test-api-key');
     expect(body.message).toBe('Mandi data service authentication failed');
+  });
+});
+
+describe('GET /api/v1/mandi', () => {
+  beforeEach(() => {
+    clearMandiPriceCache();
+    mocks.axiosGet.mockReset();
+  });
+
+  it('returns latest government mandi prices', async () => {
+    mocks.axiosGet.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        records: [
+          {
+            state: 'Madhya Pradesh',
+            district: 'Indore',
+            market: 'Indore',
+            commodity: 'Wheat',
+            variety: 'Lokwan',
+            grade: 'FAQ',
+            arrival_date: '27/07/2026',
+            min_price: '2350',
+            max_price: '2520',
+            modal_price: '2440',
+          },
+        ],
+      },
+    });
+
+    const response = await request(createApp())
+      .get('/api/v1/mandi/latest')
+      .query({ limit: 10 })
+      .expect(200);
+
+    const body = successBodySchema.parse(parseBody(response.text));
+
+    expect(body.data.count).toBe(1);
+    expect(body.data.prices[0]).toMatchObject({
+      commodity: 'Wheat',
+      price: {
+        min: 2350,
+        max: 2520,
+        modal: 2440,
+      },
+    });
+    expectLastDataGovRequest({
+      'api-key': 'test-api-key',
+      format: 'json',
+      limit: 10,
+      offset: 0,
+    });
+  });
+
+  it('searches by required commodity and optional filters', async () => {
+    mocks.axiosGet.mockResolvedValueOnce({
+      status: 200,
+      data: { records: [] },
+    });
+
+    await request(createApp())
+      .get('/api/v1/mandi/search')
+      .query({
+        commodity: ' Wheat ',
+        state: ' Madhya Pradesh ',
+        district: ' Indore ',
+        market: ' Indore ',
+        limit: 5,
+      })
+      .expect(200);
+
+    expectLastDataGovRequest({
+      'filters[commodity]': 'Wheat',
+      'filters[state.keyword]': 'Madhya Pradesh',
+      'filters[district]': 'Indore',
+      'filters[market]': 'Indore',
+      limit: 5,
+    });
+  });
+
+  it('returns HTTP 400 when search commodity is missing', async () => {
+    const response = await request(createApp())
+      .get('/api/v1/mandi/search')
+      .query({ market: 'Indore' })
+      .expect(400);
+
+    const body = errorBodySchema.parse(parseBody(response.text));
+
+    expect(body.success).toBe(false);
+    expect(body.message).toBe('Invalid query parameters');
+    expect(mocks.axiosGet).not.toHaveBeenCalled();
+  });
+
+  it('fetches market prices', async () => {
+    mocks.axiosGet.mockResolvedValueOnce({
+      status: 200,
+      data: { records: [] },
+    });
+
+    await request(createApp())
+      .get('/api/v1/mandi/market')
+      .query({ market: 'Indore', state: 'Madhya Pradesh' })
+      .expect(200);
+
+    expectLastDataGovRequest({
+      'filters[market]': 'Indore',
+      'filters[state.keyword]': 'Madhya Pradesh',
+    });
+  });
+
+  it('fetches district prices', async () => {
+    mocks.axiosGet.mockResolvedValueOnce({
+      status: 200,
+      data: { records: [] },
+    });
+
+    await request(createApp())
+      .get('/api/v1/mandi/district')
+      .query({ district: 'Indore', state: 'Madhya Pradesh' })
+      .expect(200);
+
+    expectLastDataGovRequest({
+      'filters[district]': 'Indore',
+      'filters[state.keyword]': 'Madhya Pradesh',
+    });
   });
 });

@@ -3,6 +3,7 @@ export const API_ROUTES = {
     root: '/',
     health: '/health',
     mandiPrices: '/api/v1/mandi-prices',
+    mandi: '/api/v1/mandi',
     messages: '/api/v1/messages',
     conversation: '/api/v1/conversation',
     whatsappWebhook: '/webhooks/whatsapp',

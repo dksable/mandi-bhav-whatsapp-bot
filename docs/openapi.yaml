@@ -1,0 +1,276 @@
+openapi: 3.0.3
+info:
+  title: Mandi Bhav WhatsApp Bot API
+  version: 1.0.0
+  description: Backend APIs for Government of India mandi price lookups.
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/v1/mandi/latest:
+    get:
+      summary: Get latest mandi prices
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Latest mandi prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MandiPriceResponse'
+        '503':
+          $ref: '#/components/responses/GovernmentUnavailable'
+  /api/v1/mandi/search:
+    get:
+      summary: Search mandi prices by commodity
+      parameters:
+        - name: commodity
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/State'
+        - $ref: '#/components/parameters/District'
+        - $ref: '#/components/parameters/Market'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Matching mandi prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MandiPriceResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/GovernmentUnavailable'
+  /api/v1/mandi/market:
+    get:
+      summary: Get prices for a market
+      parameters:
+        - $ref: '#/components/parameters/MarketRequired'
+        - $ref: '#/components/parameters/State'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Market mandi prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MandiPriceResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/GovernmentUnavailable'
+  /api/v1/mandi/district:
+    get:
+      summary: Get prices for a district
+      parameters:
+        - $ref: '#/components/parameters/DistrictRequired'
+        - $ref: '#/components/parameters/State'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: District mandi prices
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MandiPriceResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/GovernmentUnavailable'
+components:
+  parameters:
+    State:
+      name: state
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    District:
+      name: district
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    DistrictRequired:
+      name: district
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    Market:
+      name: market
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    MarketRequired:
+      name: market
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    ValidationError:
+      description: Invalid query parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    GovernmentUnavailable:
+      description: Government mandi service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: Government mandi service temporarily unavailable.
+            requestId: request-id
+  schemas:
+    MandiPriceResponse:
+      type: object
+      required:
+        - success
+        - message
+        - data
+        - meta
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Mandi prices fetched successfully
+        data:
+          type: object
+          required:
+            - query
+            - count
+            - prices
+          properties:
+            query:
+              type: object
+              additionalProperties:
+                nullable: true
+                type: string
+            count:
+              type: integer
+              example: 1
+            prices:
+              type: array
+              items:
+                $ref: '#/components/schemas/MandiPrice'
+        meta:
+          type: object
+          properties:
+            limit:
+              type: integer
+              example: 10
+            offset:
+              type: integer
+              example: 0
+            source:
+              type: string
+              example: data.gov.in
+            fetchedAt:
+              type: string
+              format: date-time
+            cache:
+              type: string
+              enum:
+                - HIT
+                - MISS
+    MandiPrice:
+      type: object
+      required:
+        - commodity
+        - market
+        - district
+        - state
+        - price
+        - arrivalDate
+      properties:
+        commodity:
+          type: string
+          example: Wheat
+        variety:
+          nullable: true
+          type: string
+          example: Lokwan
+        market:
+          type: string
+          example: Indore
+        district:
+          type: string
+          example: Indore
+        state:
+          type: string
+          example: Madhya Pradesh
+        price:
+          type: object
+          required:
+            - min
+            - max
+            - modal
+          properties:
+            min:
+              type: number
+              example: 2350
+            max:
+              type: number
+              example: 2520
+            modal:
+              type: number
+              example: 2440
+        arrivalDate:
+          type: string
+          example: 27/07/2026
+        grade:
+          nullable: true
+          type: string
+          example: FAQ
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Invalid query parameters
+        requestId:
+          type: string
+          example: request-id
