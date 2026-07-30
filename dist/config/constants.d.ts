@@ -4,6 +4,7 @@ export declare const API_ROUTES: {
     readonly health: "/health";
     readonly mandiPrices: "/api/v1/mandi-prices";
     readonly mandi: "/api/v1/mandi";
+    readonly location: "/api/v1/location";
     readonly messages: "/api/v1/messages";
     readonly conversation: "/api/v1/conversation";
     readonly whatsappWebhook: "/webhooks/whatsapp";

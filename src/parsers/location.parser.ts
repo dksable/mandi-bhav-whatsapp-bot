@@ -1,19 +1,26 @@
-import {
-  LOCATION_ALIASES,
-  LOCATION_STOPWORDS,
-} from '../data/location-stopwords.js';
+import { LOCATION_STOPWORDS } from '../data/location-stopwords.js';
 import {
   containsDevanagari,
   titleCaseLatin,
 } from '../normalisers/text.normaliser.js';
-import { normaliseForDictionaryMatch } from '../normalisers/transliteration.normaliser.js';
 import type { ParsedLocation } from '../types/message.types.js';
+import { LocationResolutionService } from '../services/location-resolution.service.js';
 
 const MARKET_WORDS = ['mandi', 'market', 'मंडी'];
-const LOCATION_PREPOSITIONS = ['in', 'at', 'me', 'mein', 'में'];
+const LOCATION_PREPOSITIONS = [
+  'in',
+  'at',
+  'me',
+  'mein',
+  'में',
+  'near',
+  'district',
+  'jila',
+  'जिला',
+  'जिले',
+];
 
-const escapeRegex = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const locationResolutionService = new LocationResolutionService();
 
 const cleanLocation = (value: string): string | null => {
   const words = value
@@ -30,49 +37,6 @@ const cleanLocation = (value: string): string | null => {
 
 const displayLocation = (value: string): string =>
   containsDevanagari(value) ? value : titleCaseLatin(value);
-
-const knownLocation = (value: string): string | null => {
-  const normalisedValue = normaliseForDictionaryMatch(value);
-
-  for (const location of LOCATION_ALIASES) {
-    if (
-      location.aliases.some(
-        (alias) => normaliseForDictionaryMatch(alias) === normalisedValue,
-      )
-    ) {
-      return location.canonicalName;
-    }
-  }
-
-  return null;
-};
-
-const findKnownLocationInText = (
-  normalisedMessage: string,
-): { raw: string; canonicalName: string } | null => {
-  for (const location of LOCATION_ALIASES) {
-    const sortedAliases = [...location.aliases].sort(
-      (left, right) => right.length - left.length,
-    );
-
-    for (const alias of sortedAliases) {
-      const normalisedAlias = normaliseForDictionaryMatch(alias);
-      const pattern = new RegExp(
-        `(^|\\s)${escapeRegex(normalisedAlias)}(?=\\s|$)`,
-        'u',
-      );
-
-      if (pattern.test(normalisedMessage)) {
-        return {
-          raw: normalisedAlias,
-          canonicalName: location.canonicalName,
-        };
-      }
-    }
-  }
-
-  return null;
-};
 
 const extractBeforeMarketWord = (normalisedMessage: string): string | null => {
   const tokens = normalisedMessage.split(' ');
@@ -111,16 +75,37 @@ const extractAfterPreposition = (normalisedMessage: string): string | null => {
 };
 
 export const detectLocation = (normalisedMessage: string): ParsedLocation => {
-  const known = findKnownLocationInText(normalisedMessage);
+  const resolution =
+    locationResolutionService.resolveTextLocation(normalisedMessage);
 
-  if (known !== null) {
+  if (resolution.status === 'AMBIGUOUS') {
     return {
-      raw: known.raw,
-      market: known.canonicalName,
+      raw: null,
+      market: null,
       district: null,
       state: null,
+      status: 'AMBIGUOUS',
+      candidates: resolution.candidates.map((candidate) => ({
+        market: candidate.market,
+        district: candidate.district,
+        state: candidate.state,
+        displayName: candidate.displayName,
+      })),
       requiresMapping: false,
-      matchedTerm: known.raw,
+      matchedTerm: null,
+      confidenceSignal: 'GENERAL',
+    };
+  }
+
+  if (resolution.selected !== null) {
+    return {
+      raw: resolution.selected.displayName,
+      market: resolution.selected.market,
+      district: resolution.selected.district,
+      state: resolution.selected.state,
+      status: 'RESOLVED',
+      requiresMapping: false,
+      matchedTerm: resolution.selected.displayName,
       confidenceSignal: 'KNOWN_ALIAS',
     };
   }
@@ -132,19 +117,34 @@ export const detectLocation = (normalisedMessage: string): ParsedLocation => {
     explicitLocation !== null ? cleanLocation(explicitLocation) : null;
 
   if (cleanedExplicitLocation !== null) {
-    const canonicalName = knownLocation(cleanedExplicitLocation);
-    const output = canonicalName ?? displayLocation(cleanedExplicitLocation);
+    const explicitResolution = locationResolutionService.resolveTextLocation(
+      cleanedExplicitLocation,
+    );
+
+    if (explicitResolution.selected !== null) {
+      return {
+        raw: cleanedExplicitLocation,
+        market: explicitResolution.selected.market,
+        district: explicitResolution.selected.district,
+        state: explicitResolution.selected.state,
+        status: 'RESOLVED',
+        requiresMapping: false,
+        matchedTerm: cleanedExplicitLocation,
+        confidenceSignal: 'KNOWN_ALIAS',
+      };
+    }
+
+    const output = displayLocation(cleanedExplicitLocation);
 
     return {
       raw: cleanedExplicitLocation,
       market: output,
       district: null,
       state: null,
-      requiresMapping:
-        containsDevanagari(cleanedExplicitLocation) && canonicalName === null,
+      status: 'RESOLVED',
+      requiresMapping: containsDevanagari(cleanedExplicitLocation),
       matchedTerm: cleanedExplicitLocation,
-      confidenceSignal:
-        canonicalName !== null ? 'KNOWN_ALIAS' : 'EXPLICIT_MARKET',
+      confidenceSignal: 'EXPLICIT_MARKET',
     };
   }
 
@@ -153,6 +153,7 @@ export const detectLocation = (normalisedMessage: string): ParsedLocation => {
     market: null,
     district: null,
     state: null,
+    status: 'NOT_FOUND',
     requiresMapping: false,
     matchedTerm: null,
     confidenceSignal: null,

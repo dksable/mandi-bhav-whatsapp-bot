@@ -13,12 +13,16 @@ import { AudioConversionService } from './audio-conversion.service.js';
 import { AudioValidationService } from './audio-validation.service.js';
 import { ConversationService } from './conversation.service.js';
 import { createSpeechToTextProvider } from './speech-to-text.provider.js';
-import { voiceConcurrencyLimiter, type VoiceConcurrencyLimiter } from './voice-concurrency-limiter.js';
+import {
+  voiceConcurrencyLimiter,
+  type VoiceConcurrencyLimiter,
+} from './voice-concurrency-limiter.js';
 import { VoiceTempFileService } from './voice-temp-file.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
 
 type ServiceOptions = {
   requestId: string;
+  contextKey?: string | undefined;
 };
 
 type ConversationResponder = {
@@ -171,9 +175,7 @@ export class VoiceMessageService {
         tempFiles.push(conversion.outputPath);
       }
 
-      this.audioValidationService.validateDuration(
-        conversion.durationSeconds,
-      );
+      this.audioValidationService.validateDuration(conversion.durationSeconds);
 
       const transcriptionStartedAt = Date.now();
       const transcription = await this.speechToTextProvider.transcribe({

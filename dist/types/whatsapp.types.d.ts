@@ -25,7 +25,7 @@ export type IncomingWhatsAppUnsupportedMessage = {
     text: null;
     phoneNumberId: string | null;
 };
-export type IncomingWhatsAppMessage = IncomingWhatsAppTextMessage | IncomingWhatsAppAudioMessage | IncomingWhatsAppUnsupportedMessage;
+export type IncomingWhatsAppMessage = IncomingWhatsAppTextMessage | IncomingWhatsAppAudioMessage | IncomingWhatsAppLocationMessage | IncomingWhatsAppUnsupportedMessage;
 export type WhatsAppMessageStatus = {
     messageId: string;
     status: string;
@@ -46,3 +46,4 @@ export type WhatsAppSendMessageResult = {
     providerMessageId: string | null;
     statusCode: number;
 };
+import type { IncomingWhatsAppLocationMessage } from './location.types.js';

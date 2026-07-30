@@ -65,3 +65,29 @@ services:
         value: ffmpeg
       - key: FFPROBE_BINARY_PATH
         value: ffprobe
+      - key: LOCATION_INTELLIGENCE_ENABLED
+        value: true
+      - key: CONVERSATION_CONTEXT_ENABLED
+        value: true
+      - key: CONVERSATION_CONTEXT_TTL_SECONDS
+        value: 1800
+      - key: CONVERSATION_CONTEXT_MAX_ENTRIES
+        value: 5000
+      - key: LOCATION_PROVIDER
+        value: nominatim
+      - key: NOMINATIM_BASE_URL
+        value: https://nominatim.openstreetmap.org
+      - key: NOMINATIM_USER_AGENT
+        value: KisanMitraAI/1.0
+      - key: LOCATION_PROVIDER_TIMEOUT_MS
+        value: 10000
+      - key: LOCATION_CACHE_TTL_SECONDS
+        value: 86400
+      - key: LOCATION_CACHE_MAX_ENTRIES
+        value: 1000
+      - key: LOCATION_COORDINATE_PRECISION
+        value: 3
+      - key: NEAREST_MANDI_MAX_RESULTS
+        value: 3
+      - key: NEAREST_MANDI_RADIUS_KM
+        value: 100

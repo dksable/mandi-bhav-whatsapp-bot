@@ -8,6 +8,17 @@ import {
   formatMandiPriceConversation,
 } from '../formatters/whatsapp-response.formatter.js';
 import { parseMessage } from '../parsers/message.parser.js';
+import {
+  conversationContextStore,
+  type ConversationContextStore,
+} from './conversation-context.store.js';
+import { LocationResolutionService } from './location-resolution.service.js';
+import {
+  formatAmbiguousLocation,
+  formatLocationCleared,
+  formatLocationNotFound,
+  formatLocationSaved,
+} from './location-message.templates.js';
 import { MandiService } from './mandi.service.js';
 import {
   ConversationStatus,
@@ -15,11 +26,22 @@ import {
   type FormattedConversationResponse,
 } from '../types/conversation.types.js';
 import type { MandiPricesResult } from '../types/mandi.types.js';
-import { MessageIntent, type ParsedMessage } from '../types/message.types.js';
+import {
+  MessageIntent,
+  type MissingField,
+  type ParsedMessage,
+} from '../types/message.types.js';
+import type {
+  ConversationContext,
+  PreferredLocation,
+  ResolvedLocationCandidate,
+} from '../types/location.types.js';
 import { logger } from '../utils/logger.js';
+import { env } from '../config/env.js';
 
 type ConversationServiceOptions = {
   requestId: string;
+  contextKey?: string | undefined;
 };
 
 type MandiPriceService = {
@@ -79,6 +101,8 @@ const logConversation = (
 export class ConversationService {
   public constructor(
     private readonly mandiService: MandiPriceService = new MandiService(),
+    private readonly contextStore: ConversationContextStore = conversationContextStore,
+    private readonly locationResolutionService = new LocationResolutionService(),
   ) {}
 
   public async respond(
@@ -88,6 +112,18 @@ export class ConversationService {
   ): Promise<ConversationResult> {
     const formatterStartedAt = Date.now();
     const parsedMessage = parseMessage(message);
+
+    if (options.contextKey && env.location.enabled) {
+      const contextualResult = await this.tryRespondWithContext(
+        parsedMessage,
+        limit,
+        options,
+      );
+
+      if (contextualResult !== null) {
+        return contextualResult;
+      }
+    }
 
     if (
       parsedMessage.intent === MessageIntent.GREETING ||
@@ -107,6 +143,28 @@ export class ConversationService {
       });
 
       return result;
+    }
+
+    if (parsedMessage.rawLocation && parsedMessage.market === null) {
+      const resolution = this.locationResolutionService.resolveTextLocation(
+        parsedMessage.rawLocation,
+      );
+
+      if (resolution.status === 'AMBIGUOUS') {
+        const formatted = this.toLocationGuidanceResult(
+          parsedMessage,
+          formatAmbiguousLocation(
+            resolution.candidates,
+            parsedMessage.language,
+          ),
+        );
+        logConversation(parsedMessage, formatted, options, {
+          recordsFormatted: 0,
+          staleDataWarningAdded: false,
+          formatterDurationMs: Date.now() - formatterStartedAt,
+        });
+        return formatted;
+      }
     }
 
     if (
@@ -185,6 +243,299 @@ export class ConversationService {
         ? error
         : new AppError('Unexpected conversation error');
     }
+  }
+
+  private async tryRespondWithContext(
+    parsedMessage: ParsedMessage,
+    limit: number,
+    options: Required<Pick<ConversationServiceOptions, 'requestId'>> &
+      Pick<ConversationServiceOptions, 'contextKey'>,
+  ): Promise<ConversationResult | null> {
+    if (!options.contextKey || !env.conversationContext.enabled) {
+      return null;
+    }
+
+    if (parsedMessage.intent === MessageIntent.CLEAR_LOCATION) {
+      this.contextStore.clear(options.contextKey);
+      return this.toLocationGuidanceResult(
+        parsedMessage,
+        formatLocationCleared(parsedMessage.language),
+      );
+    }
+
+    const existingContext = this.contextStore.get(options.contextKey);
+    const currentResolution =
+      this.locationResolutionService.resolveTextLocation(
+        parsedMessage.normalisedMessage,
+      );
+
+    if (parsedMessage.intent === MessageIntent.SET_LOCATION) {
+      if (currentResolution.status === 'AMBIGUOUS') {
+        this.saveAmbiguity(
+          options.contextKey,
+          parsedMessage,
+          currentResolution.candidates,
+        );
+        return this.toLocationGuidanceResult(
+          parsedMessage,
+          formatAmbiguousLocation(
+            currentResolution.candidates,
+            parsedMessage.language,
+          ),
+        );
+      }
+
+      if (currentResolution.selected === null) {
+        return this.toLocationGuidanceResult(
+          parsedMessage,
+          formatLocationNotFound(parsedMessage.language),
+        );
+      }
+
+      this.savePreferredLocation(
+        options.contextKey,
+        parsedMessage,
+        currentResolution.selected,
+      );
+      return this.toLocationGuidanceResult(
+        parsedMessage,
+        formatLocationSaved(currentResolution.selected, parsedMessage.language),
+      );
+    }
+
+    if (
+      parsedMessage.intent === MessageIntent.GREETING ||
+      parsedMessage.intent === MessageIntent.HELP ||
+      (parsedMessage.intent === MessageIntent.UNKNOWN &&
+        existingContext?.expectedField === null)
+    ) {
+      return null;
+    }
+
+    const ambiguityResolution =
+      existingContext && existingContext.ambiguityCandidates.length > 0
+        ? this.locationResolutionService.resolveCandidateWithText(
+            existingContext.ambiguityCandidates,
+            parsedMessage.normalisedMessage,
+          )
+        : null;
+
+    if (ambiguityResolution?.status === 'RESOLVED') {
+      const merged = this.mergeParsedMessage(parsedMessage, existingContext, {
+        location: ambiguityResolution.selected,
+      });
+      return await this.respondToMergedMessage(merged, limit, options);
+    }
+
+    if (currentResolution.status === 'AMBIGUOUS') {
+      this.saveAmbiguity(
+        options.contextKey,
+        parsedMessage,
+        currentResolution.candidates,
+      );
+      return this.toLocationGuidanceResult(
+        parsedMessage,
+        formatAmbiguousLocation(
+          currentResolution.candidates,
+          parsedMessage.language,
+        ),
+      );
+    }
+
+    const merged = this.mergeParsedMessage(parsedMessage, existingContext, {
+      location: currentResolution.selected,
+    });
+
+    if (merged.intent !== MessageIntent.MANDI_PRICE) {
+      return null;
+    }
+
+    if (merged.missingFields.length > 0 || merged.locationRequiresMapping) {
+      this.savePendingContext(options.contextKey, merged);
+      return null;
+    }
+
+    return await this.respondToMergedMessage(merged, limit, options);
+  }
+
+  private mergeParsedMessage(
+    parsedMessage: ParsedMessage,
+    context: ConversationContext | null,
+    options: { location: ResolvedLocationCandidate | null },
+  ): ParsedMessage {
+    const preferred = context?.preferredLocation ?? null;
+    const location = options.location;
+    const commodity = parsedMessage.commodity ?? context?.commodity ?? null;
+    const market =
+      parsedMessage.market ??
+      location?.market ??
+      context?.market ??
+      preferred?.market ??
+      null;
+    const district =
+      parsedMessage.district ??
+      location?.district ??
+      context?.district ??
+      preferred?.district ??
+      null;
+    const state =
+      parsedMessage.state ??
+      location?.state ??
+      context?.state ??
+      preferred?.state ??
+      null;
+    const hasLocation = market !== null || district !== null || state !== null;
+    const inferredMandiIntent =
+      parsedMessage.intent === MessageIntent.MANDI_PRICE ||
+      (context?.expectedField !== null &&
+        context?.expectedField !== undefined &&
+        (commodity !== null || hasLocation));
+    const missingFields: MissingField[] = [];
+
+    if (inferredMandiIntent && commodity === null) {
+      missingFields.push('COMMODITY' as const);
+    }
+
+    if (inferredMandiIntent && !hasLocation) {
+      missingFields.push('LOCATION' as const);
+    }
+
+    return {
+      ...parsedMessage,
+      intent: inferredMandiIntent
+        ? MessageIntent.MANDI_PRICE
+        : parsedMessage.intent,
+      commodity,
+      market,
+      district,
+      state,
+      rawLocation:
+        parsedMessage.rawLocation ??
+        location?.displayName ??
+        context?.market ??
+        null,
+      missingFields,
+      locationRequiresMapping: false,
+    };
+  }
+
+  private async respondToMergedMessage(
+    parsedMessage: ParsedMessage,
+    limit: number,
+    options: ConversationServiceOptions,
+  ): Promise<ConversationResult> {
+    const mandiResult = await this.callMandiService(
+      parsedMessage,
+      limit,
+      options,
+    );
+    const { formatted } = formatMandiPriceConversation({
+      parsedMessage,
+      prices: mandiResult.prices,
+      requestedLimit: limit,
+    });
+
+    if (options.contextKey) {
+      this.clearPendingAfterSearch(options.contextKey);
+    }
+
+    return toConversationResult(formatted, {
+      source: DATA_SOURCE.dataGovIn,
+      cache: mandiResult.cache,
+      externalApiCalled: true,
+    });
+  }
+
+  private savePendingContext(
+    contextKey: string,
+    parsedMessage: ParsedMessage,
+  ): void {
+    this.contextStore.upsert(contextKey, (context) => ({
+      ...context,
+      expectedField: parsedMessage.missingFields[0] ?? null,
+      commodity: parsedMessage.commodity,
+      market: parsedMessage.market,
+      district: parsedMessage.district,
+      state: parsedMessage.state,
+      ambiguityCandidates: parsedMessage.matchedTerms.location
+        ? context.ambiguityCandidates
+        : [],
+      lastIntent: parsedMessage.intent,
+      language: parsedMessage.language,
+    }));
+  }
+
+  private saveAmbiguity(
+    contextKey: string,
+    parsedMessage: ParsedMessage,
+    candidates: ResolvedLocationCandidate[],
+  ): void {
+    this.contextStore.upsert(contextKey, (context) => ({
+      ...context,
+      expectedField: 'LOCATION',
+      commodity: parsedMessage.commodity ?? context.commodity,
+      ambiguityCandidates: candidates,
+      lastIntent: parsedMessage.intent,
+      language: parsedMessage.language,
+    }));
+  }
+
+  private savePreferredLocation(
+    contextKey: string,
+    parsedMessage: ParsedMessage,
+    location: ResolvedLocationCandidate,
+  ): void {
+    const preferredLocation: PreferredLocation = {
+      market: location.market,
+      city: location.city,
+      district: location.district,
+      state: location.state,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      source: 'TEXT_MESSAGE',
+    };
+
+    this.contextStore.upsert(contextKey, (context) => ({
+      ...context,
+      expectedField: null,
+      preferredLocation,
+      ambiguityCandidates: [],
+      lastIntent: parsedMessage.intent,
+      language: parsedMessage.language,
+    }));
+  }
+
+  private clearPendingAfterSearch(contextKey: string): void {
+    this.contextStore.upsert(contextKey, (context) => ({
+      ...context,
+      expectedField: null,
+      commodity: null,
+      market: null,
+      district: null,
+      state: null,
+      ambiguityCandidates: [],
+    }));
+  }
+
+  private toLocationGuidanceResult(
+    parsedMessage: ParsedMessage,
+    replyText: string,
+  ): ConversationResult {
+    return toConversationResult(
+      {
+        status: ConversationStatus.GUIDANCE,
+        language: parsedMessage.language,
+        intent: parsedMessage.intent,
+        replyText,
+        parsedQuery: parsedMessage,
+        prices: [],
+      },
+      {
+        source: null,
+        cache: null,
+        externalApiCalled: false,
+      },
+    );
   }
 
   private async callMandiService(

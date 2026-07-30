@@ -8,6 +8,8 @@ India data source on `data.gov.in`. Sprint 3 adds a deterministic Hindi,
 Hinglish, and English message parser. Sprint 4 adds WhatsApp-ready multilingual
 response formatting for parsed conversation flows. Sprint 5 integrates Meta
 WhatsApp Cloud API webhooks and outbound text replies for the Meta test number.
+Sprint 6 adds deterministic location intelligence, short-lived conversation
+context, and WhatsApp location-message support.
 
 The project currently has no frontend, database, authentication, AI, paid BSP, or
 paid services.
@@ -101,6 +103,20 @@ VOICE_MAX_QUEUE_SIZE=5
 WHATSAPP_MEDIA_TIMEOUT_MS=15000
 FFMPEG_BINARY_PATH=ffmpeg
 FFPROBE_BINARY_PATH=ffprobe
+
+LOCATION_INTELLIGENCE_ENABLED=true
+CONVERSATION_CONTEXT_ENABLED=true
+CONVERSATION_CONTEXT_TTL_SECONDS=1800
+CONVERSATION_CONTEXT_MAX_ENTRIES=5000
+LOCATION_PROVIDER=nominatim
+NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org
+NOMINATIM_USER_AGENT=KisanMitraAI/1.0
+LOCATION_PROVIDER_TIMEOUT_MS=10000
+LOCATION_CACHE_TTL_SECONDS=86400
+LOCATION_CACHE_MAX_ENTRIES=1000
+LOCATION_COORDINATE_PRECISION=3
+NEAREST_MANDI_MAX_RESULTS=3
+NEAREST_MANDI_RADIUS_KM=100
 ```
 
 Environment variables are loaded with `dotenv` and validated with `zod`. The
@@ -271,6 +287,43 @@ curl -X POST http://localhost:3000/api/v1/conversation/respond \
 Full conversation API documentation is available in
 [docs/conversation-api.md](docs/conversation-api.md).
 
+### POST /api/v1/location/resolve
+
+Resolves coordinates into a safe location summary and nearest supported pilot
+mandis. This optional endpoint is useful for diagnostics and future internal
+flows.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/location/resolve \
+  -H "Content-Type: application/json" \
+  -d '{"latitude":22.7196,"longitude":75.8577}'
+```
+
+## Location Intelligence
+
+Location intelligence is deterministic and uses only in-memory state.
+
+Supported flows:
+
+- Commodity first, then location: `Gehu ka bhav` followed by `Indore mandi`
+- Location first, then commodity: `Mera location Indore hai` followed by
+  `Gehu ka bhav`
+- Ambiguous location clarification, for example `Rampur mandi ka bhav`
+- WhatsApp `location` messages with coordinate validation
+
+The pilot catalogue includes Indore, Ujjain, Bhopal, Nashik, Lasalgaon, Pune,
+Mumbai, Nagpur, Jaipur, Delhi, Azadpur, Lucknow, Kanpur, Agra, Bijnor,
+Najibabad, Ahmedabad, and Surat, plus an ambiguity example for Rampur.
+
+Context is keyed by a SHA-256 hash of the WhatsApp sender. It stores only
+structured query fields and expires automatically. There is no public context
+dump endpoint.
+
+Location architecture and testing documentation:
+
+- [docs/location-intelligence-architecture.md](docs/location-intelligence-architecture.md)
+- [docs/location-conversation-testing.md](docs/location-conversation-testing.md)
+
 ## WhatsApp Voice Notes
 
 Voice-note support is feature-flagged with `VOICE_NOTES_ENABLED`. When enabled,
@@ -331,9 +384,10 @@ text when `hub.verify_token` matches `WHATSAPP_VERIFY_TOKEN`.
 
 ### POST /webhooks/whatsapp
 
-Receives signed Meta WhatsApp webhook events. Text messages are processed through
-the existing conversation service, and the generated `replyText` is sent through
-Meta's Send Message API. Status events are parsed and logged safely.
+Receives signed Meta WhatsApp webhook events. Text, voice-note audio, and
+location messages are processed through the existing conversation flow, and the
+generated `replyText` is sent through Meta's Send Message API. Status events are
+parsed and logged safely.
 
 Webhook API documentation is available in
 [docs/whatsapp-webhook-api.md](docs/whatsapp-webhook-api.md).
@@ -419,13 +473,14 @@ Flow:
 
 1. Meta sends webhook events to `POST /webhooks/whatsapp`.
 2. The backend verifies `X-Hub-Signature-256`.
-3. Incoming text is parsed by the Sprint 3 parser.
+3. Incoming text, voice-note audio, or location input is parsed.
 4. The Sprint 4 conversation service generates WhatsApp-ready `replyText`.
 5. The WhatsApp client sends the reply through Meta's `/messages` endpoint.
 
-Only incoming text messages are supported. Message-status events are parsed and
-logged safely, but they do not trigger replies. Duplicate incoming message IDs
-are tracked in memory to avoid duplicate replies after webhook redelivery.
+Incoming text, voice-note audio, and location messages are supported.
+Message-status events are parsed and logged safely, but they do not trigger
+replies. Duplicate incoming message IDs are tracked in memory to avoid duplicate
+replies after webhook redelivery.
 
 Security controls:
 
@@ -520,6 +575,19 @@ VOICE_MAX_QUEUE_SIZE=5
 WHATSAPP_MEDIA_TIMEOUT_MS=15000
 FFMPEG_BINARY_PATH=ffmpeg
 FFPROBE_BINARY_PATH=ffprobe
+LOCATION_INTELLIGENCE_ENABLED=true
+CONVERSATION_CONTEXT_ENABLED=true
+CONVERSATION_CONTEXT_TTL_SECONDS=1800
+CONVERSATION_CONTEXT_MAX_ENTRIES=5000
+LOCATION_PROVIDER=nominatim
+NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org
+NOMINATIM_USER_AGENT=KisanMitraAI/1.0
+LOCATION_PROVIDER_TIMEOUT_MS=10000
+LOCATION_CACHE_TTL_SECONDS=86400
+LOCATION_CACHE_MAX_ENTRIES=1000
+LOCATION_COORDINATE_PRECISION=3
+NEAREST_MANDI_MAX_RESULTS=3
+NEAREST_MANDI_RADIUS_KM=100
 ```
 
 Render provides `PORT` automatically for web services.
@@ -537,6 +605,8 @@ npm run test:watch
 npm run test:coverage
 npm run test:parser -- "Indore mandi me gehu ka bhav"
 npm run test:conversation -- "Indore mandi me gehu ka bhav" --mock
+npm run location:test -- "Gehu ka bhav"
+npm run conversation:test-session
 npm run whatsapp:test-send -- 919999999999 "Test message"
 npm run voice:check
 ```
@@ -555,15 +625,15 @@ npm run format
 
 - No database or Redis cache.
 - Only Meta WhatsApp Cloud API test-number integration is implemented.
-- Only text messages are supported.
+- Text, voice-note audio, and WhatsApp location messages are supported.
 - Hindi/Hinglish parser is deterministic and dictionary-based.
 - No frontend.
 - No authentication.
 - No AI or paid APIs are used.
-- User conversation state is not stored, so the bot cannot remember previous messages yet.
+- Conversation context is in memory only and resets on server restart.
 - Duplicate webhook protection is in memory only and resets on server restart.
 - No broadcasts, proactive messages, or managed templates are supported.
-- No voice, image, document, location, reaction, or interactive messages are processed yet.
+- Image, document, reaction, and interactive messages are not processed yet.
 - Temporary Meta access tokens expire.
 - Free hosting may have cold starts.
 - Every complete uncached conversation query still depends on the government mandi API.

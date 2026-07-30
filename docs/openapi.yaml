@@ -85,6 +85,27 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/GovernmentUnavailable'
+  /api/v1/location/resolve:
+    post:
+      summary: Resolve coordinates to location context
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationResolveRequest'
+            example:
+              latitude: 22.7196
+              longitude: 75.8577
+      responses:
+        '200':
+          description: Resolved location summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationResolveResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
 components:
   parameters:
     State:
@@ -259,6 +280,75 @@ components:
           nullable: true
           type: string
           example: FAQ
+    LocationResolveRequest:
+      type: object
+      required:
+        - latitude
+        - longitude
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          example: 22.7196
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          example: 75.8577
+    LocationResolveResponse:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Location resolved successfully
+        data:
+          type: object
+          properties:
+            city:
+              nullable: true
+              type: string
+              example: Indore
+            district:
+              nullable: true
+              type: string
+              example: Indore
+            state:
+              nullable: true
+              type: string
+              example: Madhya Pradesh
+            country:
+              nullable: true
+              type: string
+              example: India
+            displayName:
+              nullable: true
+              type: string
+              example: Indore, Madhya Pradesh, India
+            nearbyMandis:
+              type: array
+              items:
+                type: object
+                properties:
+                  market:
+                    type: string
+                    example: Indore
+                  district:
+                    type: string
+                    example: Indore
+                  state:
+                    type: string
+                    example: Madhya Pradesh
+                  distanceKm:
+                    type: number
+                    example: 0
     ErrorResponse:
       type: object
       required:

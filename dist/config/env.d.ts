@@ -51,4 +51,23 @@ export declare const env: {
         readonly ffmpegBinaryPath: string;
         readonly ffprobeBinaryPath: string;
     };
+    readonly location: {
+        readonly enabled: boolean;
+        readonly provider: "mock" | "nominatim";
+        readonly nominatimBaseUrl: string;
+        readonly nominatimUserAgent: string;
+        readonly providerTimeoutMs: number;
+        readonly cacheTtlSeconds: number;
+        readonly cacheMaxEntries: number;
+        readonly coordinatePrecision: number;
+        readonly nearestMandiMaxResults: number;
+        readonly nearestMandiRadiusKm: number;
+        readonly configured: boolean;
+    };
+    readonly conversationContext: {
+        readonly enabled: boolean;
+        readonly ttlSeconds: number;
+        readonly maxEntries: number;
+        readonly storage: "in-memory";
+    };
 };

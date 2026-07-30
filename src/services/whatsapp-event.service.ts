@@ -1,12 +1,15 @@
 import { markMessageAsProcessing } from '../cache/processed-message.cache.js';
 import { env } from '../config/env.js';
 import { parseWhatsAppWebhook } from '../parsers/whatsapp-webhook.parser.js';
+import { createConversationContextKey } from './conversation-context.store.js';
 import { ConversationService } from './conversation.service.js';
 import { VoiceMessageService } from './voice-message.service.js';
+import { WhatsAppLocationMessageService } from './whatsapp-location-message.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
+import type { IncomingWhatsAppLocationMessage } from '../types/location.types.js';
 import type {
-  IncomingWhatsAppMessage,
   IncomingWhatsAppAudioMessage,
+  IncomingWhatsAppMessage,
   WhatsAppMessageStatus,
 } from '../types/whatsapp.types.js';
 import { logger } from '../utils/logger.js';
@@ -20,7 +23,7 @@ type ConversationResponder = {
   respond(
     message: string,
     limit: number,
-    options: { requestId: string },
+    options: { requestId: string; contextKey?: string | undefined },
   ): Promise<{
     replyText: string;
     language: string;
@@ -53,6 +56,7 @@ export class WhatsAppEventService {
     private readonly conversationService: ConversationResponder = new ConversationService(),
     private readonly whatsappMessageService: WhatsAppReplySender = new WhatsAppMessageService(),
     private readonly voiceMessageService = new VoiceMessageService(),
+    private readonly locationMessageService = new WhatsAppLocationMessageService(),
   ) {}
 
   public async processEvent(
@@ -85,6 +89,7 @@ export class WhatsAppEventService {
   ): Promise<void> {
     const startedAt = Date.now();
     const maskedSender = maskPhoneNumber(message.from);
+    const contextKey = createConversationContextKey(message.from);
 
     if (!markMessageAsProcessing(message.messageId)) {
       logger.info('Duplicate WhatsApp message ignored', {
@@ -100,7 +105,15 @@ export class WhatsAppEventService {
       if (message.type === 'audio') {
         await this.voiceMessageService.processVoiceMessage(
           message as IncomingWhatsAppAudioMessage,
-          options,
+          { ...options, contextKey },
+        );
+        return;
+      }
+
+      if (message.type === 'location') {
+        await this.locationMessageService.processLocationMessage(
+          message as IncomingWhatsAppLocationMessage,
+          { ...options, contextKey },
         );
         return;
       }
@@ -129,7 +142,7 @@ export class WhatsAppEventService {
       const conversation = await this.conversationService.respond(
         text,
         DEFAULT_CONVERSATION_LIMIT,
-        options,
+        { ...options, contextKey },
       );
 
       await this.whatsappMessageService.sendTextReply(

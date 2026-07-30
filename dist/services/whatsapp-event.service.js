@@ -1,8 +1,10 @@
 import { markMessageAsProcessing } from '../cache/processed-message.cache.js';
 import { env } from '../config/env.js';
 import { parseWhatsAppWebhook } from '../parsers/whatsapp-webhook.parser.js';
+import { createConversationContextKey } from './conversation-context.store.js';
 import { ConversationService } from './conversation.service.js';
 import { VoiceMessageService } from './voice-message.service.js';
+import { WhatsAppLocationMessageService } from './whatsapp-location-message.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
 import { logger } from '../utils/logger.js';
 import { maskPhoneNumber } from '../utils/phone-number-mask.js';
@@ -14,10 +16,12 @@ export class WhatsAppEventService {
     conversationService;
     whatsappMessageService;
     voiceMessageService;
-    constructor(conversationService = new ConversationService(), whatsappMessageService = new WhatsAppMessageService(), voiceMessageService = new VoiceMessageService()) {
+    locationMessageService;
+    constructor(conversationService = new ConversationService(), whatsappMessageService = new WhatsAppMessageService(), voiceMessageService = new VoiceMessageService(), locationMessageService = new WhatsAppLocationMessageService()) {
         this.conversationService = conversationService;
         this.whatsappMessageService = whatsappMessageService;
         this.voiceMessageService = voiceMessageService;
+        this.locationMessageService = locationMessageService;
     }
     async processEvent(payload, options) {
         const parsedEvent = parseWhatsAppWebhook(payload);
@@ -33,6 +37,7 @@ export class WhatsAppEventService {
     async processMessage(message, options) {
         const startedAt = Date.now();
         const maskedSender = maskPhoneNumber(message.from);
+        const contextKey = createConversationContextKey(message.from);
         if (!markMessageAsProcessing(message.messageId)) {
             logger.info('Duplicate WhatsApp message ignored', {
                 requestId: options.requestId,
@@ -44,7 +49,11 @@ export class WhatsAppEventService {
         }
         try {
             if (message.type === 'audio') {
-                await this.voiceMessageService.processVoiceMessage(message, options);
+                await this.voiceMessageService.processVoiceMessage(message, { ...options, contextKey });
+                return;
+            }
+            if (message.type === 'location') {
+                await this.locationMessageService.processLocationMessage(message, { ...options, contextKey });
                 return;
             }
             const text = message.type === 'text' ? message.text : null;
@@ -63,7 +72,7 @@ export class WhatsAppEventService {
                 });
                 return;
             }
-            const conversation = await this.conversationService.respond(text, DEFAULT_CONVERSATION_LIMIT, options);
+            const conversation = await this.conversationService.respond(text, DEFAULT_CONVERSATION_LIMIT, { ...options, contextKey });
             await this.whatsappMessageService.sendTextReply({
                 to: message.from,
                 replyText: conversation.replyText,

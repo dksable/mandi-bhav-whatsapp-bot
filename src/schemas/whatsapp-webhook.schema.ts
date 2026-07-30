@@ -15,6 +15,15 @@ const whatsappAudioSchema = z
   })
   .passthrough();
 
+const whatsappLocationSchema = z
+  .object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    name: z.string().trim().optional(),
+    address: z.string().trim().optional(),
+  })
+  .passthrough();
+
 export const whatsappMessageSchema = z
   .object({
     from: z.string().trim().min(1),
@@ -23,6 +32,7 @@ export const whatsappMessageSchema = z
     type: z.string().trim().min(1),
     text: whatsappTextSchema.optional(),
     audio: whatsappAudioSchema.optional(),
+    location: whatsappLocationSchema.optional(),
   })
   .passthrough();
 

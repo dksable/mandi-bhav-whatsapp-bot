@@ -7,7 +7,7 @@ import { AudioConversionService } from './audio-conversion.service.js';
 import { AudioValidationService } from './audio-validation.service.js';
 import { ConversationService } from './conversation.service.js';
 import { createSpeechToTextProvider } from './speech-to-text.provider.js';
-import { voiceConcurrencyLimiter } from './voice-concurrency-limiter.js';
+import { voiceConcurrencyLimiter, } from './voice-concurrency-limiter.js';
 import { VoiceTempFileService } from './voice-temp-file.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
 const DEFAULT_CONVERSATION_LIMIT = 3;

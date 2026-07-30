@@ -6,6 +6,7 @@ import statusFailed from '../fixtures/whatsapp/status-failed.json' with { type: 
 import unknownEvent from '../fixtures/whatsapp/unknown-event.json' with { type: 'json' };
 import unsupportedImage from '../fixtures/whatsapp/unsupported-image.json' with { type: 'json' };
 import audioMessage from '../fixtures/whatsapp/audio-message.json' with { type: 'json' };
+import locationMessage from '../fixtures/whatsapp/location-message.json' with { type: 'json' };
 import { parseWhatsAppWebhook } from '../../src/parsers/whatsapp-webhook.parser.js';
 
 describe('parseWhatsAppWebhook', () => {
@@ -70,6 +71,20 @@ describe('parseWhatsAppWebhook', () => {
       mimeType: 'audio/ogg; codecs=opus',
       sha256: 'fake-sha',
       isVoiceNote: true,
+    });
+  });
+
+  it('extracts WhatsApp location message coordinates', () => {
+    const result = parseWhatsAppWebhook(locationMessage);
+
+    expect(result.messages[0]).toMatchObject({
+      messageId: 'wamid.fake-location-1',
+      type: 'location',
+      latitude: 22.7196,
+      longitude: 75.8577,
+      name: 'Indore',
+      address: 'Indore, Madhya Pradesh',
+      phoneNumberId: '1234567890',
     });
   });
 

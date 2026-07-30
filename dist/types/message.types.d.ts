@@ -8,6 +8,8 @@ export declare enum MessageIntent {
     MANDI_PRICE = "MANDI_PRICE",
     GREETING = "GREETING",
     HELP = "HELP",
+    SET_LOCATION = "SET_LOCATION",
+    CLEAR_LOCATION = "CLEAR_LOCATION",
     UNKNOWN = "UNKNOWN"
 }
 export type MissingField = 'COMMODITY' | 'LOCATION';
@@ -16,6 +18,13 @@ export type ParsedLocation = {
     market: string | null;
     district: string | null;
     state: string | null;
+    status?: 'RESOLVED' | 'AMBIGUOUS' | 'NOT_FOUND' | undefined;
+    candidates?: Array<{
+        market: string | null;
+        district: string | null;
+        state: string | null;
+        displayName: string;
+    }> | undefined;
     requiresMapping: boolean;
     matchedTerm: string | null;
     confidenceSignal: 'KNOWN_ALIAS' | 'EXPLICIT_MARKET' | 'GENERAL' | null;

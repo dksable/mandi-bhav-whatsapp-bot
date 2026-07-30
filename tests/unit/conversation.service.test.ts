@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExternalServiceError } from '../../src/errors/external-service-error.js';
+import { ConversationContextStore } from '../../src/services/conversation-context.store.js';
 import { ConversationService } from '../../src/services/conversation.service.js';
 import { ConversationStatus } from '../../src/types/conversation.types.js';
 import type {
@@ -126,5 +127,63 @@ describe('ConversationService', () => {
 
     expect(result.status).toBe(ConversationStatus.EXTERNAL_SERVICE_ERROR);
     expect(result.replyText).toContain('currently unavailable');
+  });
+
+  it('completes commodity-first flow when user replies with location', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+    );
+
+    const first = await service.respond('Gehu ka bhav', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-1',
+    });
+    const second = await service.respond('Indore mandi', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-1',
+    });
+
+    expect(first.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Indore',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(second.status).toBe(ConversationStatus.DATA_FOUND);
+  });
+
+  it('uses saved preferred location for commodity-only follow-up', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+    );
+
+    const saved = await service.respond('set my location Indore', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-1',
+    });
+    const result = await service.respond('Gehu ka bhav', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-1',
+    });
+
+    expect(saved.replyText).toContain('Indore');
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Indore',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(result.status).toBe(ConversationStatus.DATA_FOUND);
   });
 });

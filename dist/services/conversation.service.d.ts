@@ -1,7 +1,10 @@
+import { type ConversationContextStore } from './conversation-context.store.js';
+import { LocationResolutionService } from './location-resolution.service.js';
 import { type ConversationResult } from '../types/conversation.types.js';
 import type { MandiPricesResult } from '../types/mandi.types.js';
 type ConversationServiceOptions = {
     requestId: string;
+    contextKey?: string | undefined;
 };
 type MandiPriceService = {
     getMandiPrices(query: {
@@ -17,8 +20,18 @@ type MandiPriceService = {
 };
 export declare class ConversationService {
     private readonly mandiService;
-    constructor(mandiService?: MandiPriceService);
+    private readonly contextStore;
+    private readonly locationResolutionService;
+    constructor(mandiService?: MandiPriceService, contextStore?: ConversationContextStore, locationResolutionService?: LocationResolutionService);
     respond(message: string, limit: number, options: ConversationServiceOptions): Promise<ConversationResult>;
+    private tryRespondWithContext;
+    private mergeParsedMessage;
+    private respondToMergedMessage;
+    private savePendingContext;
+    private saveAmbiguity;
+    private savePreferredLocation;
+    private clearPendingAfterSearch;
+    private toLocationGuidanceResult;
     private callMandiService;
 }
 export {};

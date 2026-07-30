@@ -68,6 +68,25 @@ const extractWhatsAppEvents = (
           continue;
         }
 
+        if (message.type === 'location') {
+          if (!message.location) {
+            continue;
+          }
+
+          messages.push({
+            messageId: message.id,
+            from: message.from,
+            timestamp: message.timestamp,
+            type: 'location',
+            latitude: message.location.latitude,
+            longitude: message.location.longitude,
+            name: message.location.name?.trim() ?? null,
+            address: message.location.address?.trim() ?? null,
+            phoneNumberId,
+          });
+          continue;
+        }
+
         const text = message.text?.body?.trim() ?? null;
 
         if (message.type === 'text' && (!text || text.length === 0)) {

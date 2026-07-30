@@ -20,6 +20,15 @@ healthRouter.get('/', async (_req, res, next) => {
                     configured: env.whatsapp.configured,
                 },
                 voice,
+                location: {
+                    enabled: env.location.enabled,
+                    provider: env.location.provider,
+                    configured: env.location.configured,
+                },
+                conversationContext: {
+                    enabled: env.conversationContext.enabled,
+                    storage: env.conversationContext.storage,
+                },
             },
         });
     }

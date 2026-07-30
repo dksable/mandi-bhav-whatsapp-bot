@@ -1,10 +1,12 @@
 import { VoiceMessageService } from './voice-message.service.js';
+import { WhatsAppLocationMessageService } from './whatsapp-location-message.service.js';
 type WhatsAppEventServiceOptions = {
     requestId: string;
 };
 type ConversationResponder = {
     respond(message: string, limit: number, options: {
         requestId: string;
+        contextKey?: string | undefined;
     }): Promise<{
         replyText: string;
         language: string;
@@ -24,7 +26,8 @@ export declare class WhatsAppEventService {
     private readonly conversationService;
     private readonly whatsappMessageService;
     private readonly voiceMessageService;
-    constructor(conversationService?: ConversationResponder, whatsappMessageService?: WhatsAppReplySender, voiceMessageService?: VoiceMessageService);
+    private readonly locationMessageService;
+    constructor(conversationService?: ConversationResponder, whatsappMessageService?: WhatsAppReplySender, voiceMessageService?: VoiceMessageService, locationMessageService?: WhatsAppLocationMessageService);
     processEvent(payload: unknown, options: WhatsAppEventServiceOptions): Promise<void>;
     private processMessages;
     private processMessage;

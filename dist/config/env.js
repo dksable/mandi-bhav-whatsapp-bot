@@ -69,16 +69,8 @@ const envSchema = z
         .default('/app/models/ggml-tiny.bin'),
     WHISPER_LANGUAGE_MODE: z.string().trim().min(1).default('auto'),
     WHISPER_TIMEOUT_MS: z.coerce.number().int().positive().default(45000),
-    WHISPER_MAX_AUDIO_SECONDS: z.coerce
-        .number()
-        .int()
-        .positive()
-        .default(60),
-    WHISPER_MAX_FILE_SIZE_MB: z.coerce
-        .number()
-        .int()
-        .positive()
-        .default(10),
+    WHISPER_MAX_AUDIO_SECONDS: z.coerce.number().int().positive().default(60),
+    WHISPER_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(10),
     VOICE_TEMP_DIR: z.string().trim().min(1).default('/tmp/mandi-bhav-voice'),
     VOICE_DELETE_TEMP_FILES: z
         .enum(['true', 'false'])
@@ -101,6 +93,59 @@ const envSchema = z
         .default(15000),
     FFMPEG_BINARY_PATH: z.string().trim().min(1).default('ffmpeg'),
     FFPROBE_BINARY_PATH: z.string().trim().min(1).default('ffprobe'),
+    LOCATION_INTELLIGENCE_ENABLED: z
+        .enum(['true', 'false'])
+        .default('true')
+        .transform((value) => value === 'true'),
+    CONVERSATION_CONTEXT_ENABLED: z
+        .enum(['true', 'false'])
+        .default('true')
+        .transform((value) => value === 'true'),
+    CONVERSATION_CONTEXT_TTL_SECONDS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(1800),
+    CONVERSATION_CONTEXT_MAX_ENTRIES: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(5000),
+    LOCATION_PROVIDER: z.enum(['nominatim', 'mock']).default('nominatim'),
+    NOMINATIM_BASE_URL: z
+        .string()
+        .trim()
+        .url()
+        .default('https://nominatim.openstreetmap.org'),
+    NOMINATIM_USER_AGENT: z.string().trim().min(1).default('KisanMitraAI/1.0'),
+    LOCATION_PROVIDER_TIMEOUT_MS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(10000),
+    LOCATION_CACHE_TTL_SECONDS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(86400),
+    LOCATION_CACHE_MAX_ENTRIES: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(1000),
+    LOCATION_COORDINATE_PRECISION: z.coerce
+        .number()
+        .int()
+        .min(0)
+        .max(5)
+        .default(3),
+    NEAREST_MANDI_MAX_RESULTS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .max(10)
+        .default(3),
+    NEAREST_MANDI_RADIUS_KM: z.coerce.number().positive().default(100),
 })
     .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' &&
@@ -198,6 +243,25 @@ export const env = {
         whatsappMediaTimeoutMs: parsedEnv.data.WHATSAPP_MEDIA_TIMEOUT_MS,
         ffmpegBinaryPath: parsedEnv.data.FFMPEG_BINARY_PATH,
         ffprobeBinaryPath: parsedEnv.data.FFPROBE_BINARY_PATH,
+    },
+    location: {
+        enabled: parsedEnv.data.LOCATION_INTELLIGENCE_ENABLED,
+        provider: parsedEnv.data.LOCATION_PROVIDER,
+        nominatimBaseUrl: parsedEnv.data.NOMINATIM_BASE_URL,
+        nominatimUserAgent: parsedEnv.data.NOMINATIM_USER_AGENT,
+        providerTimeoutMs: parsedEnv.data.LOCATION_PROVIDER_TIMEOUT_MS,
+        cacheTtlSeconds: parsedEnv.data.LOCATION_CACHE_TTL_SECONDS,
+        cacheMaxEntries: parsedEnv.data.LOCATION_CACHE_MAX_ENTRIES,
+        coordinatePrecision: parsedEnv.data.LOCATION_COORDINATE_PRECISION,
+        nearestMandiMaxResults: parsedEnv.data.NEAREST_MANDI_MAX_RESULTS,
+        nearestMandiRadiusKm: parsedEnv.data.NEAREST_MANDI_RADIUS_KM,
+        configured: parsedEnv.data.LOCATION_PROVIDER.length > 0,
+    },
+    conversationContext: {
+        enabled: parsedEnv.data.CONVERSATION_CONTEXT_ENABLED,
+        ttlSeconds: parsedEnv.data.CONVERSATION_CONTEXT_TTL_SECONDS,
+        maxEntries: parsedEnv.data.CONVERSATION_CONTEXT_MAX_ENTRIES,
+        storage: 'in-memory',
     },
 };
 //# sourceMappingURL=env.js.map

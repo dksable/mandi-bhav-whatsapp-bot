@@ -19,6 +19,8 @@
     "verify:mandi-api": "tsx scripts/test-data-gov-api.ts",
     "test:parser": "tsx scripts/test-message-parser.ts",
     "test:conversation": "tsx scripts/test-conversation.ts",
+    "location:test": "tsx scripts/test-location-context.ts",
+    "conversation:test-session": "tsx scripts/conversation-test-session.ts",
     "voice:check": "tsx scripts/voice-check.ts",
     "voice:transcribe": "tsx scripts/transcribe-audio.ts",
     "whatsapp:test-send": "tsx scripts/send-whatsapp-test.ts"

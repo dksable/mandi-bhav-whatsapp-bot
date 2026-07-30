@@ -4,6 +4,7 @@ import audioMessage from '../fixtures/whatsapp/audio-message.json' with { type: 
 import unsupportedImage from '../fixtures/whatsapp/unsupported-image.json' with { type: 'json' };
 import statusDelivered from '../fixtures/whatsapp/status-delivered.json' with { type: 'json' };
 import { clearProcessedMessageCache } from '../../src/cache/processed-message.cache.js';
+import { createConversationContextKey } from '../../src/services/conversation-context.store.js';
 import { WhatsAppEventService } from '../../src/services/whatsapp-event.service.js';
 
 type SendTextReplyInput = {
@@ -39,7 +40,10 @@ describe('WhatsAppEventService', () => {
     expect(conversationService.respond).toHaveBeenCalledWith(
       'Indore mandi me gehu ka bhav',
       3,
-      { requestId: 'request-1' },
+      {
+        requestId: 'request-1',
+        contextKey: createConversationContextKey('919876543210'),
+      },
     );
     expect(whatsappMessageService.sendTextReply).toHaveBeenCalledWith(
       {
@@ -165,7 +169,10 @@ describe('WhatsAppEventService', () => {
         type: 'audio',
         mediaId: 'media_123',
       }),
-      { requestId: 'request-1' },
+      {
+        requestId: 'request-1',
+        contextKey: createConversationContextKey('919876543210'),
+      },
     );
   });
 
