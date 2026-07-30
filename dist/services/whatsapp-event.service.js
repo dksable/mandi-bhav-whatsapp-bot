@@ -49,11 +49,11 @@ export class WhatsAppEventService {
         }
         try {
             if (message.type === 'audio') {
-                await this.voiceMessageService.processVoiceMessage(message, { ...options, contextKey });
+                await this.voiceMessageService.processVoiceMessage(message, { ...options, contextKey, phoneNumber: message.from });
                 return;
             }
             if (message.type === 'location') {
-                await this.locationMessageService.processLocationMessage(message, { ...options, contextKey });
+                await this.locationMessageService.processLocationMessage(message, { ...options, contextKey, phoneNumber: message.from });
                 return;
             }
             const text = message.type === 'text' ? message.text : null;
@@ -72,7 +72,7 @@ export class WhatsAppEventService {
                 });
                 return;
             }
-            const conversation = await this.conversationService.respond(text, DEFAULT_CONVERSATION_LIMIT, { ...options, contextKey });
+            const conversation = await this.conversationService.respond(text, DEFAULT_CONVERSATION_LIMIT, { ...options, contextKey, phoneNumber: message.from });
             await this.whatsappMessageService.sendTextReply({
                 to: message.from,
                 replyText: conversation.replyText,

@@ -27,13 +27,18 @@ import { WhatsAppMessageService } from './whatsapp-message.service.js';
 type ServiceOptions = {
   requestId: string;
   contextKey: string;
+  phoneNumber?: string | undefined;
 };
 
 type ConversationResponder = {
   respond(
     message: string,
     limit: number,
-    options: { requestId: string; contextKey?: string | undefined },
+    options: {
+      requestId: string;
+      contextKey?: string | undefined;
+      phoneNumber?: string | undefined;
+    },
   ): Promise<{
     replyText: string;
     language: string;
@@ -145,6 +150,7 @@ export class WhatsAppLocationMessageService {
           {
             requestId: options.requestId,
             contextKey: options.contextKey,
+            phoneNumber: options.phoneNumber,
           },
         );
         await this.sendReply(message, conversation.replyText, options);

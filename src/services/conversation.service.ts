@@ -9,6 +9,11 @@ import {
 } from '../formatters/whatsapp-response.formatter.js';
 import { parseMessage } from '../parsers/message.parser.js';
 import {
+  conversationMemoryService,
+  type ConversationMemoryService,
+} from '../modules/conversation/services/conversation-memory.service.js';
+import type { ResolvedConversationRequest } from '../modules/conversation/types/conversation-memory.types.js';
+import {
   conversationContextStore,
   type ConversationContextStore,
 } from './conversation-context.store.js';
@@ -42,6 +47,7 @@ import { env } from '../config/env.js';
 type ConversationServiceOptions = {
   requestId: string;
   contextKey?: string | undefined;
+  phoneNumber?: string | undefined;
 };
 
 type MandiPriceService = {
@@ -103,6 +109,7 @@ export class ConversationService {
     private readonly mandiService: MandiPriceService = new MandiService(),
     private readonly contextStore: ConversationContextStore = conversationContextStore,
     private readonly locationResolutionService = new LocationResolutionService(),
+    private readonly memoryService: ConversationMemoryService = conversationMemoryService,
   ) {}
 
   public async respond(
@@ -111,7 +118,25 @@ export class ConversationService {
     options: ConversationServiceOptions,
   ): Promise<ConversationResult> {
     const formatterStartedAt = Date.now();
-    const parsedMessage = parseMessage(message);
+    const baseParsedMessage = parseMessage(message);
+    const memoryResolved = options.phoneNumber
+      ? await this.memoryService.processMessage({
+          phoneNumber: options.phoneNumber,
+          message,
+          requestId: options.requestId,
+        })
+      : null;
+    const parsedMessage =
+      memoryResolved !== null
+        ? this.applyResolvedMemory(baseParsedMessage, memoryResolved)
+        : baseParsedMessage;
+
+    if (
+      options.phoneNumber &&
+      baseParsedMessage.intent === MessageIntent.CLEAR_LOCATION
+    ) {
+      await this.memoryService.clearConversation(options.phoneNumber);
+    }
 
     if (options.contextKey && env.location.enabled) {
       const contextualResult = await this.tryRespondWithContext(
@@ -121,6 +146,10 @@ export class ConversationService {
       );
 
       if (contextualResult !== null) {
+        await this.saveMemoryResponse(
+          memoryResolved,
+          contextualResult.replyText,
+        );
         return contextualResult;
       }
     }
@@ -141,6 +170,7 @@ export class ConversationService {
         staleDataWarningAdded: false,
         formatterDurationMs: Date.now() - formatterStartedAt,
       });
+      await this.saveMemoryResponse(memoryResolved, result.replyText);
 
       return result;
     }
@@ -163,6 +193,7 @@ export class ConversationService {
           staleDataWarningAdded: false,
           formatterDurationMs: Date.now() - formatterStartedAt,
         });
+        await this.saveMemoryResponse(memoryResolved, formatted.replyText);
         return formatted;
       }
     }
@@ -182,6 +213,7 @@ export class ConversationService {
         staleDataWarningAdded: false,
         formatterDurationMs: Date.now() - formatterStartedAt,
       });
+      await this.saveMemoryResponse(memoryResolved, result.replyText);
 
       return result;
     }
@@ -207,6 +239,7 @@ export class ConversationService {
         ...metadata,
         formatterDurationMs: Date.now() - formatterStartedAt,
       });
+      await this.saveMemoryResponse(memoryResolved, result.replyText);
 
       return result;
     } catch (error) {
@@ -235,6 +268,7 @@ export class ConversationService {
           staleDataWarningAdded: false,
           formatterDurationMs: Date.now() - formatterStartedAt,
         });
+        await this.saveMemoryResponse(memoryResolved, result.replyText);
 
         return result;
       }
@@ -243,6 +277,47 @@ export class ConversationService {
         ? error
         : new AppError('Unexpected conversation error');
     }
+  }
+
+  private applyResolvedMemory(
+    parsedMessage: ParsedMessage,
+    resolved: ResolvedConversationRequest,
+  ): ParsedMessage {
+    if (resolved.resolvedIntent !== 'MANDI_PRICE') {
+      return parsedMessage;
+    }
+
+    return {
+      ...parsedMessage,
+      intent: MessageIntent.MANDI_PRICE,
+      commodity: resolved.crop,
+      market: resolved.mandi,
+      district: resolved.district,
+      state: resolved.state,
+      missingFields: resolved.missingFields,
+      locationRequiresMapping: false,
+      rawLocation:
+        parsedMessage.rawLocation ??
+        resolved.mandi ??
+        resolved.district ??
+        resolved.state,
+    };
+  }
+
+  private async saveMemoryResponse(
+    resolved: ResolvedConversationRequest | null,
+    responseText: string,
+  ): Promise<void> {
+    if (resolved === null) {
+      return;
+    }
+
+    await this.memoryService.updateConversation(
+      resolved.memory.conversationId,
+      {
+        lastResponse: responseText,
+      },
+    );
   }
 
   private async tryRespondWithContext(

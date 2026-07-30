@@ -43,6 +43,7 @@ describe('WhatsAppEventService', () => {
       {
         requestId: 'request-1',
         contextKey: createConversationContextKey('919876543210'),
+        phoneNumber: '919876543210',
       },
     );
     expect(whatsappMessageService.sendTextReply).toHaveBeenCalledWith(
@@ -172,6 +173,7 @@ describe('WhatsAppEventService', () => {
       {
         requestId: 'request-1',
         contextKey: createConversationContextKey('919876543210'),
+        phoneNumber: '919876543210',
       },
     );
   });

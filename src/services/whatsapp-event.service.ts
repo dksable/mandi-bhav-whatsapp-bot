@@ -23,7 +23,11 @@ type ConversationResponder = {
   respond(
     message: string,
     limit: number,
-    options: { requestId: string; contextKey?: string | undefined },
+    options: {
+      requestId: string;
+      contextKey?: string | undefined;
+      phoneNumber?: string | undefined;
+    },
   ): Promise<{
     replyText: string;
     language: string;
@@ -105,7 +109,7 @@ export class WhatsAppEventService {
       if (message.type === 'audio') {
         await this.voiceMessageService.processVoiceMessage(
           message as IncomingWhatsAppAudioMessage,
-          { ...options, contextKey },
+          { ...options, contextKey, phoneNumber: message.from },
         );
         return;
       }
@@ -113,7 +117,7 @@ export class WhatsAppEventService {
       if (message.type === 'location') {
         await this.locationMessageService.processLocationMessage(
           message as IncomingWhatsAppLocationMessage,
-          { ...options, contextKey },
+          { ...options, contextKey, phoneNumber: message.from },
         );
         return;
       }
@@ -142,7 +146,7 @@ export class WhatsAppEventService {
       const conversation = await this.conversationService.respond(
         text,
         DEFAULT_CONVERSATION_LIMIT,
-        { ...options, contextKey },
+        { ...options, contextKey, phoneNumber: message.from },
       );
 
       await this.whatsappMessageService.sendTextReply(

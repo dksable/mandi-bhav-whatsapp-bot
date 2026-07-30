@@ -4,6 +4,7 @@ import { ExternalServiceError } from '../errors/external-service-error.js';
 import { formatExternalServiceErrorResponse } from '../formatters/error-response.formatter.js';
 import { formatClarificationConversation, formatGuidanceConversation, formatMandiPriceConversation, } from '../formatters/whatsapp-response.formatter.js';
 import { parseMessage } from '../parsers/message.parser.js';
+import { conversationMemoryService, } from '../modules/conversation/services/conversation-memory.service.js';
 import { conversationContextStore, } from './conversation-context.store.js';
 import { LocationResolutionService } from './location-resolution.service.js';
 import { formatAmbiguousLocation, formatLocationCleared, formatLocationNotFound, formatLocationSaved, } from './location-message.templates.js';
@@ -36,17 +37,34 @@ export class ConversationService {
     mandiService;
     contextStore;
     locationResolutionService;
-    constructor(mandiService = new MandiService(), contextStore = conversationContextStore, locationResolutionService = new LocationResolutionService()) {
+    memoryService;
+    constructor(mandiService = new MandiService(), contextStore = conversationContextStore, locationResolutionService = new LocationResolutionService(), memoryService = conversationMemoryService) {
         this.mandiService = mandiService;
         this.contextStore = contextStore;
         this.locationResolutionService = locationResolutionService;
+        this.memoryService = memoryService;
     }
     async respond(message, limit, options) {
         const formatterStartedAt = Date.now();
-        const parsedMessage = parseMessage(message);
+        const baseParsedMessage = parseMessage(message);
+        const memoryResolved = options.phoneNumber
+            ? await this.memoryService.processMessage({
+                phoneNumber: options.phoneNumber,
+                message,
+                requestId: options.requestId,
+            })
+            : null;
+        const parsedMessage = memoryResolved !== null
+            ? this.applyResolvedMemory(baseParsedMessage, memoryResolved)
+            : baseParsedMessage;
+        if (options.phoneNumber &&
+            baseParsedMessage.intent === MessageIntent.CLEAR_LOCATION) {
+            await this.memoryService.clearConversation(options.phoneNumber);
+        }
         if (options.contextKey && env.location.enabled) {
             const contextualResult = await this.tryRespondWithContext(parsedMessage, limit, options);
             if (contextualResult !== null) {
+                await this.saveMemoryResponse(memoryResolved, contextualResult.replyText);
                 return contextualResult;
             }
         }
@@ -64,6 +82,7 @@ export class ConversationService {
                 staleDataWarningAdded: false,
                 formatterDurationMs: Date.now() - formatterStartedAt,
             });
+            await this.saveMemoryResponse(memoryResolved, result.replyText);
             return result;
         }
         if (parsedMessage.rawLocation && parsedMessage.market === null) {
@@ -75,6 +94,7 @@ export class ConversationService {
                     staleDataWarningAdded: false,
                     formatterDurationMs: Date.now() - formatterStartedAt,
                 });
+                await this.saveMemoryResponse(memoryResolved, formatted.replyText);
                 return formatted;
             }
         }
@@ -91,6 +111,7 @@ export class ConversationService {
                 staleDataWarningAdded: false,
                 formatterDurationMs: Date.now() - formatterStartedAt,
             });
+            await this.saveMemoryResponse(memoryResolved, result.replyText);
             return result;
         }
         try {
@@ -109,6 +130,7 @@ export class ConversationService {
                 ...metadata,
                 formatterDurationMs: Date.now() - formatterStartedAt,
             });
+            await this.saveMemoryResponse(memoryResolved, result.replyText);
             return result;
         }
         catch (error) {
@@ -131,12 +153,40 @@ export class ConversationService {
                     staleDataWarningAdded: false,
                     formatterDurationMs: Date.now() - formatterStartedAt,
                 });
+                await this.saveMemoryResponse(memoryResolved, result.replyText);
                 return result;
             }
             throw error instanceof Error
                 ? error
                 : new AppError('Unexpected conversation error');
         }
+    }
+    applyResolvedMemory(parsedMessage, resolved) {
+        if (resolved.resolvedIntent !== 'MANDI_PRICE') {
+            return parsedMessage;
+        }
+        return {
+            ...parsedMessage,
+            intent: MessageIntent.MANDI_PRICE,
+            commodity: resolved.crop,
+            market: resolved.mandi,
+            district: resolved.district,
+            state: resolved.state,
+            missingFields: resolved.missingFields,
+            locationRequiresMapping: false,
+            rawLocation: parsedMessage.rawLocation ??
+                resolved.mandi ??
+                resolved.district ??
+                resolved.state,
+        };
+    }
+    async saveMemoryResponse(resolved, responseText) {
+        if (resolved === null) {
+            return;
+        }
+        await this.memoryService.updateConversation(resolved.memory.conversationId, {
+            lastResponse: responseText,
+        });
     }
     async tryRespondWithContext(parsedMessage, limit, options) {
         if (!options.contextKey || !env.conversationContext.enabled) {

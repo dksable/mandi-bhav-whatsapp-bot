@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExternalServiceError } from '../../src/errors/external-service-error.js';
 import { ConversationContextStore } from '../../src/services/conversation-context.store.js';
 import { ConversationService } from '../../src/services/conversation.service.js';
+import { InMemoryConversationMemoryRepository } from '../../src/modules/conversation/repository/in-memory-conversation-memory.repository.js';
+import { ConversationMemoryService } from '../../src/modules/conversation/services/conversation-memory.service.js';
 import { ConversationStatus } from '../../src/types/conversation.types.js';
 import type {
   MandiPrice,
@@ -177,6 +179,39 @@ describe('ConversationService', () => {
     });
 
     expect(saved.replyText).toContain('Indore');
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Indore',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(result.status).toBe(ConversationStatus.DATA_FOUND);
+  });
+
+  it('uses phone conversation memory without requiring a context key', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const memoryService = new ConversationMemoryService(
+      new InMemoryConversationMemoryRepository(),
+    );
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+      undefined,
+      memoryService,
+    );
+
+    await service.respond('Indore mandi', 3, {
+      requestId: 'request-1',
+      phoneNumber: '919876543210',
+    });
+    const result = await service.respond('Gehu', 3, {
+      requestId: 'request-2',
+      phoneNumber: '919876543210',
+    });
+
     expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
       expect.objectContaining({
         commodity: 'Wheat',

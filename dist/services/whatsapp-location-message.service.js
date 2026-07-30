@@ -82,6 +82,7 @@ export class WhatsAppLocationMessageService {
                 const conversation = await this.conversationService.respond(queryText, DEFAULT_LIMIT, {
                     requestId: options.requestId,
                     contextKey: options.contextKey,
+                    phoneNumber: options.phoneNumber,
                 });
                 await this.sendReply(message, conversation.replyText, options);
             }

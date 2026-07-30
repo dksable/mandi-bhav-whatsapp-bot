@@ -10,6 +10,8 @@ response formatting for parsed conversation flows. Sprint 5 integrates Meta
 WhatsApp Cloud API webhooks and outbound text replies for the Meta test number.
 Sprint 6 adds deterministic location intelligence, short-lived conversation
 context, and WhatsApp location-message support.
+Sprint 7 adds a repository-pattern conversation memory engine for multi-turn
+WhatsApp conversations.
 
 The project currently has no frontend, database, authentication, AI, paid BSP, or
 paid services.
@@ -323,6 +325,26 @@ Location architecture and testing documentation:
 
 - [docs/location-intelligence-architecture.md](docs/location-intelligence-architecture.md)
 - [docs/location-conversation-testing.md](docs/location-conversation-testing.md)
+
+## Conversation Memory
+
+Conversation memory is handled by `src/modules/conversation`. It stores
+short-lived records by phone number and conversation ID, then merges the current
+message with remembered crop, mandi, district, state, language, intent, last
+question, and last response.
+
+Examples:
+
+- `Indore mandi` followed by `Gehu` resolves to an Indore Wheat mandi query.
+- `Gehu ka bhav` followed by `Indore` resolves without asking again.
+
+The repository interface is storage-agnostic. The current implementation is
+in-memory to preserve the existing no-database deployment, and Redis, MongoDB,
+or PostgreSQL adapters can be added later without changing business logic.
+
+Conversation memory documentation:
+
+- [docs/conversation-memory.md](docs/conversation-memory.md)
 
 ## WhatsApp Voice Notes
 

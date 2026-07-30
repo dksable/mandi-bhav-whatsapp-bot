@@ -5,11 +5,13 @@ import { NearestMandiService } from './nearest-mandi.service.js';
 type ServiceOptions = {
     requestId: string;
     contextKey: string;
+    phoneNumber?: string | undefined;
 };
 type ConversationResponder = {
     respond(message: string, limit: number, options: {
         requestId: string;
         contextKey?: string | undefined;
+        phoneNumber?: string | undefined;
     }): Promise<{
         replyText: string;
         language: string;

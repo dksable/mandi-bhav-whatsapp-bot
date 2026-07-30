@@ -7,6 +7,7 @@ import { VoiceTempFileService } from './voice-temp-file.service.js';
 type ServiceOptions = {
     requestId: string;
     contextKey?: string | undefined;
+    phoneNumber?: string | undefined;
 };
 type ConversationResponder = {
     respond(message: string, limit: number, options: ServiceOptions): Promise<{

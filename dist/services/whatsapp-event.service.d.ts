@@ -7,6 +7,7 @@ type ConversationResponder = {
     respond(message: string, limit: number, options: {
         requestId: string;
         contextKey?: string | undefined;
+        phoneNumber?: string | undefined;
     }): Promise<{
         replyText: string;
         language: string;

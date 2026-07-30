@@ -23,6 +23,7 @@ import { WhatsAppMessageService } from './whatsapp-message.service.js';
 type ServiceOptions = {
   requestId: string;
   contextKey?: string | undefined;
+  phoneNumber?: string | undefined;
 };
 
 type ConversationResponder = {
