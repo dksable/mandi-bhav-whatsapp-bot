@@ -7,6 +7,12 @@ export declare const whatsappMessageSchema: z.ZodObject<{
     text: z.ZodOptional<z.ZodObject<{
         body: z.ZodOptional<z.ZodString>;
     }, z.core.$loose>>;
+    audio: z.ZodOptional<z.ZodObject<{
+        id: z.ZodOptional<z.ZodString>;
+        mime_type: z.ZodOptional<z.ZodString>;
+        sha256: z.ZodOptional<z.ZodString>;
+        voice: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$loose>>;
 }, z.core.$loose>;
 export declare const whatsappStatusSchema: z.ZodObject<{
     id: z.ZodString;
@@ -34,6 +40,12 @@ export declare const whatsappWebhookSchema: z.ZodObject<{
                     type: z.ZodString;
                     text: z.ZodOptional<z.ZodObject<{
                         body: z.ZodOptional<z.ZodString>;
+                    }, z.core.$loose>>;
+                    audio: z.ZodOptional<z.ZodObject<{
+                        id: z.ZodOptional<z.ZodString>;
+                        mime_type: z.ZodOptional<z.ZodString>;
+                        sha256: z.ZodOptional<z.ZodString>;
+                        voice: z.ZodOptional<z.ZodBoolean>;
                     }, z.core.$loose>>;
                 }, z.core.$loose>>>;
                 statuses: z.ZodOptional<z.ZodArray<z.ZodObject<{

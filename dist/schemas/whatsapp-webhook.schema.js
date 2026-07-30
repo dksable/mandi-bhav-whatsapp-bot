@@ -4,6 +4,14 @@ const whatsappTextSchema = z
     body: z.string().optional(),
 })
     .passthrough();
+const whatsappAudioSchema = z
+    .object({
+    id: z.string().trim().optional(),
+    mime_type: z.string().trim().optional(),
+    sha256: z.string().trim().optional(),
+    voice: z.boolean().optional(),
+})
+    .passthrough();
 export const whatsappMessageSchema = z
     .object({
     from: z.string().trim().min(1),
@@ -11,6 +19,7 @@ export const whatsappMessageSchema = z
     timestamp: z.string().trim().min(1),
     type: z.string().trim().min(1),
     text: whatsappTextSchema.optional(),
+    audio: whatsappAudioSchema.optional(),
 })
     .passthrough();
 export const whatsappStatusSchema = z

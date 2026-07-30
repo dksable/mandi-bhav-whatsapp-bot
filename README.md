@@ -84,6 +84,23 @@ WHATSAPP_REPLY_CONTEXT_ENABLED=true
 WHATSAPP_DEDUP_TTL_SECONDS=600
 WHATSAPP_DEDUP_MAX_ENTRIES=1000
 WHATSAPP_DEBUG_LOGGING=false
+
+VOICE_NOTES_ENABLED=false
+WHISPER_PROVIDER=whisper_cpp
+WHISPER_BINARY_PATH=/app/whisper/whisper-cli
+WHISPER_MODEL_PATH=/app/models/ggml-tiny.bin
+WHISPER_LANGUAGE_MODE=auto
+WHISPER_TIMEOUT_MS=45000
+WHISPER_MAX_AUDIO_SECONDS=60
+WHISPER_MAX_FILE_SIZE_MB=10
+VOICE_TEMP_DIR=/tmp/mandi-bhav-voice
+VOICE_DELETE_TEMP_FILES=true
+VOICE_INCLUDE_TRANSCRIPTION_IN_REPLY=false
+VOICE_MAX_CONCURRENT_TRANSCRIPTIONS=1
+VOICE_MAX_QUEUE_SIZE=5
+WHATSAPP_MEDIA_TIMEOUT_MS=15000
+FFMPEG_BINARY_PATH=ffmpeg
+FFPROBE_BINARY_PATH=ffprobe
 ```
 
 Environment variables are loaded with `dotenv` and validated with `zod`. The
@@ -253,6 +270,59 @@ curl -X POST http://localhost:3000/api/v1/conversation/respond \
 
 Full conversation API documentation is available in
 [docs/conversation-api.md](docs/conversation-api.md).
+
+## WhatsApp Voice Notes
+
+Voice-note support is feature-flagged with `VOICE_NOTES_ENABLED`. When enabled,
+incoming WhatsApp `audio` messages are downloaded from Meta, converted to mono
+16 kHz WAV with ffmpeg when needed, transcribed locally with whisper.cpp, passed
+through the existing multilingual parser/conversation flow, and answered with a
+text reply.
+
+Supported languages:
+
+```text
+Hindi
+Hinglish
+English
+```
+
+Supported audio MIME types:
+
+```text
+audio/ogg
+audio/ogg; codecs=opus
+audio/opus
+audio/mpeg
+audio/mp4
+audio/aac
+audio/wav
+audio/x-wav
+```
+
+Default limits:
+
+```text
+Max duration: 60 seconds
+Max file size: 10 MB
+Max concurrent transcriptions: 1
+Max in-memory queue size: 5
+```
+
+No audio is stored permanently. Temporary files use random filenames under
+`VOICE_TEMP_DIR` and are deleted after processing.
+
+Readiness and manual transcription:
+
+```bash
+npm run voice:check
+npm run voice:transcribe -- ./samples/local-voice-note.ogg
+```
+
+Voice architecture and testing documentation:
+
+- [docs/voice-note-architecture.md](docs/voice-note-architecture.md)
+- [docs/voice-note-testing.md](docs/voice-note-testing.md)
 
 ### GET /webhooks/whatsapp
 
@@ -434,9 +504,30 @@ MANDI_CACHE_TTL_SECONDS=300
 MANDI_CACHE_MAX_ENTRIES=100
 WHATSAPP_API_ENABLED=false
 WHATSAPP_SIGNATURE_VALIDATION_ENABLED=true
+VOICE_NOTES_ENABLED=false
+WHISPER_PROVIDER=whisper_cpp
+WHISPER_BINARY_PATH=/app/whisper/whisper-cli
+WHISPER_MODEL_PATH=/app/models/ggml-tiny.bin
+WHISPER_LANGUAGE_MODE=auto
+WHISPER_TIMEOUT_MS=45000
+WHISPER_MAX_AUDIO_SECONDS=60
+WHISPER_MAX_FILE_SIZE_MB=10
+VOICE_TEMP_DIR=/tmp/mandi-bhav-voice
+VOICE_DELETE_TEMP_FILES=true
+VOICE_INCLUDE_TRANSCRIPTION_IN_REPLY=false
+VOICE_MAX_CONCURRENT_TRANSCRIPTIONS=1
+VOICE_MAX_QUEUE_SIZE=5
+WHATSAPP_MEDIA_TIMEOUT_MS=15000
+FFMPEG_BINARY_PATH=ffmpeg
+FFPROBE_BINARY_PATH=ffprobe
 ```
 
 Render provides `PORT` automatically for web services.
+
+Voice notes are disabled by default on the standard Render Node service. Use the
+provided Dockerfile for a reproducible ffmpeg + whisper.cpp runtime when enabling
+local speech-to-text. Render free instances may still be slow or unreliable for
+CPU-heavy transcription.
 
 ## Testing
 
@@ -447,6 +538,7 @@ npm run test:coverage
 npm run test:parser -- "Indore mandi me gehu ka bhav"
 npm run test:conversation -- "Indore mandi me gehu ka bhav" --mock
 npm run whatsapp:test-send -- 919999999999 "Test message"
+npm run voice:check
 ```
 
 All automated tests mock government API calls and never depend on the live

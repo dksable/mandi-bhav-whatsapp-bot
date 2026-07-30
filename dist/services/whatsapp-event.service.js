@@ -2,6 +2,7 @@ import { markMessageAsProcessing } from '../cache/processed-message.cache.js';
 import { env } from '../config/env.js';
 import { parseWhatsAppWebhook } from '../parsers/whatsapp-webhook.parser.js';
 import { ConversationService } from './conversation.service.js';
+import { VoiceMessageService } from './voice-message.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
 import { logger } from '../utils/logger.js';
 import { maskPhoneNumber } from '../utils/phone-number-mask.js';
@@ -12,9 +13,11 @@ const fallbackReply = 'Mandi bhav check karne me problem aa rahi hai.\n\nKripya 
 export class WhatsAppEventService {
     conversationService;
     whatsappMessageService;
-    constructor(conversationService = new ConversationService(), whatsappMessageService = new WhatsAppMessageService()) {
+    voiceMessageService;
+    constructor(conversationService = new ConversationService(), whatsappMessageService = new WhatsAppMessageService(), voiceMessageService = new VoiceMessageService()) {
         this.conversationService = conversationService;
         this.whatsappMessageService = whatsappMessageService;
+        this.voiceMessageService = voiceMessageService;
     }
     async processEvent(payload, options) {
         const parsedEvent = parseWhatsAppWebhook(payload);
@@ -40,7 +43,12 @@ export class WhatsAppEventService {
             return;
         }
         try {
-            if (message.type !== 'text') {
+            if (message.type === 'audio') {
+                await this.voiceMessageService.processVoiceMessage(message, options);
+                return;
+            }
+            const text = message.type === 'text' ? message.text : null;
+            if (text === null) {
                 await this.whatsappMessageService.sendTextReply({
                     to: message.from,
                     replyText: unsupportedTextReply,
@@ -55,10 +63,7 @@ export class WhatsAppEventService {
                 });
                 return;
             }
-            if (message.text === null) {
-                return;
-            }
-            const conversation = await this.conversationService.respond(message.text, DEFAULT_CONVERSATION_LIMIT, options);
+            const conversation = await this.conversationService.respond(text, DEFAULT_CONVERSATION_LIMIT, options);
             await this.whatsappMessageService.sendTextReply({
                 to: message.from,
                 replyText: conversation.replyText,

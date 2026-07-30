@@ -33,3 +33,35 @@ services:
         value: false
       - key: WHATSAPP_SIGNATURE_VALIDATION_ENABLED
         value: true
+      - key: VOICE_NOTES_ENABLED
+        value: false
+      - key: WHISPER_PROVIDER
+        value: whisper_cpp
+      - key: WHISPER_BINARY_PATH
+        value: /app/whisper/whisper-cli
+      - key: WHISPER_MODEL_PATH
+        value: /app/models/ggml-tiny.bin
+      - key: WHISPER_LANGUAGE_MODE
+        value: auto
+      - key: WHISPER_TIMEOUT_MS
+        value: 45000
+      - key: WHISPER_MAX_AUDIO_SECONDS
+        value: 60
+      - key: WHISPER_MAX_FILE_SIZE_MB
+        value: 10
+      - key: VOICE_TEMP_DIR
+        value: /tmp/mandi-bhav-voice
+      - key: VOICE_DELETE_TEMP_FILES
+        value: true
+      - key: VOICE_INCLUDE_TRANSCRIPTION_IN_REPLY
+        value: false
+      - key: VOICE_MAX_CONCURRENT_TRANSCRIPTIONS
+        value: 1
+      - key: VOICE_MAX_QUEUE_SIZE
+        value: 5
+      - key: WHATSAPP_MEDIA_TIMEOUT_MS
+        value: 15000
+      - key: FFMPEG_BINARY_PATH
+        value: ffmpeg
+      - key: FFPROBE_BINARY_PATH
+        value: ffprobe

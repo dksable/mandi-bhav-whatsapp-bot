@@ -52,6 +52,55 @@ const envSchema = z
         .enum(['true', 'false'])
         .default('false')
         .transform((value) => value === 'true'),
+    VOICE_NOTES_ENABLED: z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((value) => value === 'true'),
+    WHISPER_PROVIDER: z.enum(['whisper_cpp', 'mock']).default('whisper_cpp'),
+    WHISPER_BINARY_PATH: z
+        .string()
+        .trim()
+        .min(1)
+        .default('/app/whisper/whisper-cli'),
+    WHISPER_MODEL_PATH: z
+        .string()
+        .trim()
+        .min(1)
+        .default('/app/models/ggml-tiny.bin'),
+    WHISPER_LANGUAGE_MODE: z.string().trim().min(1).default('auto'),
+    WHISPER_TIMEOUT_MS: z.coerce.number().int().positive().default(45000),
+    WHISPER_MAX_AUDIO_SECONDS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(60),
+    WHISPER_MAX_FILE_SIZE_MB: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(10),
+    VOICE_TEMP_DIR: z.string().trim().min(1).default('/tmp/mandi-bhav-voice'),
+    VOICE_DELETE_TEMP_FILES: z
+        .enum(['true', 'false'])
+        .default('true')
+        .transform((value) => value === 'true'),
+    VOICE_INCLUDE_TRANSCRIPTION_IN_REPLY: z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((value) => value === 'true'),
+    VOICE_MAX_CONCURRENT_TRANSCRIPTIONS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(1),
+    VOICE_MAX_QUEUE_SIZE: z.coerce.number().int().min(0).default(5),
+    WHATSAPP_MEDIA_TIMEOUT_MS: z.coerce
+        .number()
+        .int()
+        .positive()
+        .default(15000),
+    FFMPEG_BINARY_PATH: z.string().trim().min(1).default('ffmpeg'),
+    FFPROBE_BINARY_PATH: z.string().trim().min(1).default('ffprobe'),
 })
     .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production' &&
@@ -130,6 +179,25 @@ export const env = {
             Boolean(parsedEnv.data.WHATSAPP_ACCESS_TOKEN) &&
             Boolean(parsedEnv.data.WHATSAPP_VERIFY_TOKEN) &&
             Boolean(parsedEnv.data.WHATSAPP_APP_SECRET),
+    },
+    voice: {
+        enabled: parsedEnv.data.VOICE_NOTES_ENABLED,
+        whisperProvider: parsedEnv.data.WHISPER_PROVIDER,
+        whisperBinaryPath: parsedEnv.data.WHISPER_BINARY_PATH,
+        whisperModelPath: parsedEnv.data.WHISPER_MODEL_PATH,
+        whisperLanguageMode: parsedEnv.data.WHISPER_LANGUAGE_MODE,
+        whisperTimeoutMs: parsedEnv.data.WHISPER_TIMEOUT_MS,
+        maxAudioSeconds: parsedEnv.data.WHISPER_MAX_AUDIO_SECONDS,
+        maxFileSizeMb: parsedEnv.data.WHISPER_MAX_FILE_SIZE_MB,
+        tempDir: parsedEnv.data.VOICE_TEMP_DIR,
+        deleteTempFiles: parsedEnv.data.VOICE_DELETE_TEMP_FILES,
+        includeTranscriptionInReply: parsedEnv.data.VOICE_INCLUDE_TRANSCRIPTION_IN_REPLY &&
+            parsedEnv.data.NODE_ENV === 'development',
+        maxConcurrentTranscriptions: parsedEnv.data.VOICE_MAX_CONCURRENT_TRANSCRIPTIONS,
+        maxQueueSize: parsedEnv.data.VOICE_MAX_QUEUE_SIZE,
+        whatsappMediaTimeoutMs: parsedEnv.data.WHATSAPP_MEDIA_TIMEOUT_MS,
+        ffmpegBinaryPath: parsedEnv.data.FFMPEG_BINARY_PATH,
+        ffprobeBinaryPath: parsedEnv.data.FFPROBE_BINARY_PATH,
     },
 };
 //# sourceMappingURL=env.js.map

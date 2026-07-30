@@ -11,6 +11,9 @@ import type {
 const isValidMessageId = (messageId: string): boolean =>
   /^wamid\.[A-Za-z0-9._-]+$/.test(messageId);
 
+const isValidMediaId = (mediaId: string): boolean =>
+  /^[A-Za-z0-9._-]+$/.test(mediaId);
+
 export const parseWhatsAppWebhook = (
   payload: unknown,
 ): ParsedWhatsAppWebhookEvent => {
@@ -44,20 +47,52 @@ const extractWhatsAppEvents = (
           continue;
         }
 
+        if (message.type === 'audio') {
+          const mediaId = message.audio?.id?.trim() ?? '';
+
+          if (!mediaId || !isValidMediaId(mediaId)) {
+            continue;
+          }
+
+          messages.push({
+            messageId: message.id,
+            from: message.from,
+            timestamp: message.timestamp,
+            type: 'audio',
+            mediaId,
+            mimeType: message.audio?.mime_type?.trim() ?? null,
+            sha256: message.audio?.sha256?.trim() ?? null,
+            isVoiceNote: message.audio?.voice === true,
+            phoneNumberId,
+          });
+          continue;
+        }
+
         const text = message.text?.body?.trim() ?? null;
 
         if (message.type === 'text' && (!text || text.length === 0)) {
           continue;
         }
 
-        messages.push({
-          messageId: message.id,
-          from: message.from,
-          timestamp: message.timestamp,
-          type: message.type,
-          text: message.type === 'text' ? text : null,
-          phoneNumberId,
-        });
+        if (message.type === 'text') {
+          messages.push({
+            messageId: message.id,
+            from: message.from,
+            timestamp: message.timestamp,
+            type: 'text',
+            text: text!,
+            phoneNumberId,
+          });
+        } else {
+          messages.push({
+            messageId: message.id,
+            from: message.from,
+            timestamp: message.timestamp,
+            type: message.type,
+            text: null,
+            phoneNumberId,
+          });
+        }
       }
 
       for (const status of value.statuses ?? []) {

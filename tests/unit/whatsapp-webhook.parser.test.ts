@@ -5,6 +5,7 @@ import statusDelivered from '../fixtures/whatsapp/status-delivered.json' with { 
 import statusFailed from '../fixtures/whatsapp/status-failed.json' with { type: 'json' };
 import unknownEvent from '../fixtures/whatsapp/unknown-event.json' with { type: 'json' };
 import unsupportedImage from '../fixtures/whatsapp/unsupported-image.json' with { type: 'json' };
+import audioMessage from '../fixtures/whatsapp/audio-message.json' with { type: 'json' };
 import { parseWhatsAppWebhook } from '../../src/parsers/whatsapp-webhook.parser.js';
 
 describe('parseWhatsAppWebhook', () => {
@@ -57,6 +58,45 @@ describe('parseWhatsAppWebhook', () => {
       type: 'image',
       text: null,
     });
+  });
+
+  it('extracts audio voice note metadata', () => {
+    const result = parseWhatsAppWebhook(audioMessage);
+
+    expect(result.messages[0]).toMatchObject({
+      messageId: 'wamid.fake-audio-1',
+      type: 'audio',
+      mediaId: 'media_123',
+      mimeType: 'audio/ogg; codecs=opus',
+      sha256: 'fake-sha',
+      isVoiceNote: true,
+    });
+  });
+
+  it('rejects audio messages with missing media ID', () => {
+    const result = parseWhatsAppWebhook({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                messages: [
+                  {
+                    from: '919876543210',
+                    id: 'wamid.missing-audio',
+                    timestamp: '1780000000',
+                    type: 'audio',
+                    audio: {},
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result.messages).toEqual([]);
   });
 
   it('ignores blank text messages', () => {

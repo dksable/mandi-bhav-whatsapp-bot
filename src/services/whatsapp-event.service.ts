@@ -2,9 +2,11 @@ import { markMessageAsProcessing } from '../cache/processed-message.cache.js';
 import { env } from '../config/env.js';
 import { parseWhatsAppWebhook } from '../parsers/whatsapp-webhook.parser.js';
 import { ConversationService } from './conversation.service.js';
+import { VoiceMessageService } from './voice-message.service.js';
 import { WhatsAppMessageService } from './whatsapp-message.service.js';
 import type {
   IncomingWhatsAppMessage,
+  IncomingWhatsAppAudioMessage,
   WhatsAppMessageStatus,
 } from '../types/whatsapp.types.js';
 import { logger } from '../utils/logger.js';
@@ -50,6 +52,7 @@ export class WhatsAppEventService {
   public constructor(
     private readonly conversationService: ConversationResponder = new ConversationService(),
     private readonly whatsappMessageService: WhatsAppReplySender = new WhatsAppMessageService(),
+    private readonly voiceMessageService = new VoiceMessageService(),
   ) {}
 
   public async processEvent(
@@ -94,7 +97,17 @@ export class WhatsAppEventService {
     }
 
     try {
-      if (message.type !== 'text') {
+      if (message.type === 'audio') {
+        await this.voiceMessageService.processVoiceMessage(
+          message as IncomingWhatsAppAudioMessage,
+          options,
+        );
+        return;
+      }
+
+      const text = message.type === 'text' ? message.text : null;
+
+      if (text === null) {
         await this.whatsappMessageService.sendTextReply(
           {
             to: message.from,
@@ -113,12 +126,8 @@ export class WhatsAppEventService {
         return;
       }
 
-      if (message.text === null) {
-        return;
-      }
-
       const conversation = await this.conversationService.respond(
-        message.text,
+        text,
         DEFAULT_CONVERSATION_LIMIT,
         options,
       );

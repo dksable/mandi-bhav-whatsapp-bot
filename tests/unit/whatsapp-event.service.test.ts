@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import textMessage from '../fixtures/whatsapp/text-message.json' with { type: 'json' };
+import audioMessage from '../fixtures/whatsapp/audio-message.json' with { type: 'json' };
 import unsupportedImage from '../fixtures/whatsapp/unsupported-image.json' with { type: 'json' };
 import statusDelivered from '../fixtures/whatsapp/status-delivered.json' with { type: 'json' };
 import { clearProcessedMessageCache } from '../../src/cache/processed-message.cache.js';
@@ -30,6 +31,7 @@ describe('WhatsAppEventService', () => {
     const service = new WhatsAppEventService(
       conversationService,
       whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
     );
 
     await service.processEvent(textMessage, { requestId: 'request-1' });
@@ -59,6 +61,7 @@ describe('WhatsAppEventService', () => {
     const service = new WhatsAppEventService(
       conversationService,
       whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
     );
 
     await service.processEvent(unsupportedImage, { requestId: 'request-1' });
@@ -85,6 +88,7 @@ describe('WhatsAppEventService', () => {
     const service = new WhatsAppEventService(
       conversationService,
       whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
     );
 
     await service.processEvent(textMessage, { requestId: 'request-1' });
@@ -104,6 +108,7 @@ describe('WhatsAppEventService', () => {
     const service = new WhatsAppEventService(
       conversationService,
       whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
     );
 
     await service.processEvent(statusDelivered, { requestId: 'request-1' });
@@ -122,6 +127,7 @@ describe('WhatsAppEventService', () => {
     const service = new WhatsAppEventService(
       conversationService,
       whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
     );
 
     await service.processEvent(textMessage, { requestId: 'request-1' });
@@ -131,5 +137,51 @@ describe('WhatsAppEventService', () => {
       .calls[0]?.[0] as SendTextReplyInput | undefined;
 
     expect(firstCall?.replyText).toContain('problem aa rahi hai');
+  });
+
+  it('audio message calls voice service and skips text conversation service', async () => {
+    const conversationService = {
+      respond: vi.fn(),
+    };
+    const whatsappMessageService = {
+      sendTextReply: vi.fn(),
+    };
+    const voiceMessageService = {
+      processVoiceMessage: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new WhatsAppEventService(
+      conversationService,
+      whatsappMessageService,
+      voiceMessageService,
+    );
+
+    await service.processEvent(audioMessage, { requestId: 'request-1' });
+
+    expect(conversationService.respond).not.toHaveBeenCalled();
+    expect(whatsappMessageService.sendTextReply).not.toHaveBeenCalled();
+    expect(voiceMessageService.processVoiceMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: 'wamid.fake-audio-1',
+        type: 'audio',
+        mediaId: 'media_123',
+      }),
+      { requestId: 'request-1' },
+    );
+  });
+
+  it('duplicate audio message is not reprocessed', async () => {
+    const voiceMessageService = {
+      processVoiceMessage: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new WhatsAppEventService(
+      { respond: vi.fn() },
+      { sendTextReply: vi.fn() },
+      voiceMessageService,
+    );
+
+    await service.processEvent(audioMessage, { requestId: 'request-1' });
+    await service.processEvent(audioMessage, { requestId: 'request-2' });
+
+    expect(voiceMessageService.processVoiceMessage).toHaveBeenCalledTimes(1);
   });
 });

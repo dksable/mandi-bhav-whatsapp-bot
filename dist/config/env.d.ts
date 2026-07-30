@@ -33,4 +33,22 @@ export declare const env: {
         readonly debugLogging: boolean;
         readonly configured: boolean;
     };
+    readonly voice: {
+        readonly enabled: boolean;
+        readonly whisperProvider: "whisper_cpp" | "mock";
+        readonly whisperBinaryPath: string;
+        readonly whisperModelPath: string;
+        readonly whisperLanguageMode: string;
+        readonly whisperTimeoutMs: number;
+        readonly maxAudioSeconds: number;
+        readonly maxFileSizeMb: number;
+        readonly tempDir: string;
+        readonly deleteTempFiles: boolean;
+        readonly includeTranscriptionInReply: boolean;
+        readonly maxConcurrentTranscriptions: number;
+        readonly maxQueueSize: number;
+        readonly whatsappMediaTimeoutMs: number;
+        readonly ffmpegBinaryPath: string;
+        readonly ffprobeBinaryPath: string;
+    };
 };

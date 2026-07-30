@@ -1,3 +1,4 @@
+import { VoiceMessageService } from './voice-message.service.js';
 type WhatsAppEventServiceOptions = {
     requestId: string;
 };
@@ -22,7 +23,8 @@ type WhatsAppReplySender = {
 export declare class WhatsAppEventService {
     private readonly conversationService;
     private readonly whatsappMessageService;
-    constructor(conversationService?: ConversationResponder, whatsappMessageService?: WhatsAppReplySender);
+    private readonly voiceMessageService;
+    constructor(conversationService?: ConversationResponder, whatsappMessageService?: WhatsAppReplySender, voiceMessageService?: VoiceMessageService);
     processEvent(payload: unknown, options: WhatsAppEventServiceOptions): Promise<void>;
     private processMessages;
     private processMessage;

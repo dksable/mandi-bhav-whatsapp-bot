@@ -1,11 +1,37 @@
-export type IncomingWhatsAppMessage = {
+export type IncomingWhatsAppTextMessage = {
+  messageId: string;
+  from: string;
+  timestamp: string;
+  type: 'text';
+  text: string;
+  phoneNumberId: string | null;
+};
+
+export type IncomingWhatsAppAudioMessage = {
+  messageId: string;
+  from: string;
+  timestamp: string;
+  type: 'audio';
+  mediaId: string;
+  mimeType: string | null;
+  sha256: string | null;
+  isVoiceNote: boolean;
+  phoneNumberId: string | null;
+};
+
+export type IncomingWhatsAppUnsupportedMessage = {
   messageId: string;
   from: string;
   timestamp: string;
   type: string;
-  text: string | null;
+  text: null;
   phoneNumberId: string | null;
 };
+
+export type IncomingWhatsAppMessage =
+  | IncomingWhatsAppTextMessage
+  | IncomingWhatsAppAudioMessage
+  | IncomingWhatsAppUnsupportedMessage;
 
 export type WhatsAppMessageStatus = {
   messageId: string;
