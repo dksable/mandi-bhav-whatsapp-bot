@@ -9,9 +9,12 @@ import { errorMiddleware } from './middleware/error.middleware.js';
 import { notFoundMiddleware } from './middleware/notFound.middleware.js';
 import { requestIdMiddleware } from './middleware/requestId.middleware.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import { validateSmartSearchDictionaries } from './modules/smart-search/services/smart-search-bootstrap.service.js';
 import { router } from './routes/index.js';
 
 export const createApp = (): express.Express => {
+  validateSmartSearchDictionaries();
+
   const app = express();
 
   app.use(helmet());

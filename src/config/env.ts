@@ -149,6 +149,46 @@ const envSchema = z
       .max(10)
       .default(3),
     NEAREST_MANDI_RADIUS_KM: z.coerce.number().positive().default(100),
+    SMART_SEARCH_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    SMART_SEARCH_HIGH_CONFIDENCE_THRESHOLD: z.coerce
+      .number()
+      .min(0)
+      .max(1)
+      .default(0.88),
+    SMART_SEARCH_AMBIGUITY_THRESHOLD: z.coerce
+      .number()
+      .min(0)
+      .max(1)
+      .default(0.75),
+    SMART_SEARCH_MIN_SCORE_GAP: z.coerce.number().min(0).max(1).default(0.08),
+    SMART_SEARCH_MAX_CANDIDATES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(10)
+      .default(3),
+    SMART_SEARCH_CACHE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(3600),
+    SMART_SEARCH_CACHE_MAX_ENTRIES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5000),
+    SMART_SEARCH_SHOW_AUTO_CORRECTION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    SMART_SEARCH_CLARIFICATION_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(600),
   })
   .superRefine((data, ctx) => {
     if (
@@ -279,5 +319,18 @@ export const env = {
     ttlSeconds: parsedEnv.data.CONVERSATION_CONTEXT_TTL_SECONDS,
     maxEntries: parsedEnv.data.CONVERSATION_CONTEXT_MAX_ENTRIES,
     storage: 'in-memory',
+  },
+  smartSearch: {
+    enabled: parsedEnv.data.SMART_SEARCH_ENABLED,
+    highConfidenceThreshold:
+      parsedEnv.data.SMART_SEARCH_HIGH_CONFIDENCE_THRESHOLD,
+    ambiguityThreshold: parsedEnv.data.SMART_SEARCH_AMBIGUITY_THRESHOLD,
+    minScoreGap: parsedEnv.data.SMART_SEARCH_MIN_SCORE_GAP,
+    maxCandidates: parsedEnv.data.SMART_SEARCH_MAX_CANDIDATES,
+    cacheTtlSeconds: parsedEnv.data.SMART_SEARCH_CACHE_TTL_SECONDS,
+    cacheMaxEntries: parsedEnv.data.SMART_SEARCH_CACHE_MAX_ENTRIES,
+    showAutoCorrection: parsedEnv.data.SMART_SEARCH_SHOW_AUTO_CORRECTION,
+    clarificationTtlSeconds:
+      parsedEnv.data.SMART_SEARCH_CLARIFICATION_TTL_SECONDS,
   },
 } as const;

@@ -91,3 +91,21 @@ services:
         value: 3
       - key: NEAREST_MANDI_RADIUS_KM
         value: 100
+      - key: SMART_SEARCH_ENABLED
+        value: true
+      - key: SMART_SEARCH_HIGH_CONFIDENCE_THRESHOLD
+        value: 0.88
+      - key: SMART_SEARCH_AMBIGUITY_THRESHOLD
+        value: 0.75
+      - key: SMART_SEARCH_MIN_SCORE_GAP
+        value: 0.08
+      - key: SMART_SEARCH_MAX_CANDIDATES
+        value: 3
+      - key: SMART_SEARCH_CACHE_TTL_SECONDS
+        value: 3600
+      - key: SMART_SEARCH_CACHE_MAX_ENTRIES
+        value: 5000
+      - key: SMART_SEARCH_SHOW_AUTO_CORRECTION
+        value: false
+      - key: SMART_SEARCH_CLARIFICATION_TTL_SECONDS
+        value: 600

@@ -85,6 +85,46 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '503':
           $ref: '#/components/responses/GovernmentUnavailable'
+  /api/v1/smart-search/commodity:
+    post:
+      summary: Resolve a noisy commodity name to a canonical entity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmartSearchRequest'
+            example:
+              query: Onian
+      responses:
+        '200':
+          description: Commodity smart-search result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmartSearchCommodityResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/smart-search/extract:
+    post:
+      summary: Extract canonical commodity and location entities from a message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SmartSearchRequest'
+            example:
+              query: Indoor mandi me onian ka bhav
+      responses:
+        '200':
+          description: Smart entity extraction result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmartSearchExtractResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/location/resolve:
     post:
       summary: Resolve coordinates to location context
@@ -280,6 +320,117 @@ components:
           nullable: true
           type: string
           example: FAQ
+    SmartSearchRequest:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 300
+          example: Indoor mandi me onian ka bhav
+    SmartSearchMatch:
+      nullable: true
+      type: object
+      properties:
+        canonicalName:
+          type: string
+          example: Onion
+        governmentApiValue:
+          type: string
+          example: Onion
+        entityType:
+          type: string
+          enum:
+            - COMMODITY
+            - MARKET
+            - DISTRICT
+            - CITY
+            - STATE
+            - VARIETY
+            - GRADE
+          example: COMMODITY
+        matchType:
+          type: string
+          enum:
+            - EXACT_CANONICAL
+            - EXACT_ALIAS
+            - NORMALIZED_ALIAS
+            - KNOWN_TYPO
+            - PHONETIC
+            - FUZZY
+          example: KNOWN_TYPO
+        matchedAlias:
+          type: string
+          example: onian
+    SmartSearchCommodityResponse:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Smart commodity search completed
+        data:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - RESOLVED
+                - AMBIGUOUS
+                - NOT_FOUND
+              example: RESOLVED
+            selected:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            candidates:
+              type: array
+              items:
+                $ref: '#/components/schemas/SmartSearchMatch'
+    SmartSearchExtractResponse:
+      type: object
+      required:
+        - success
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Smart entity extraction completed
+        data:
+          type: object
+          properties:
+            commodity:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            market:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            district:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            city:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            state:
+              $ref: '#/components/schemas/SmartSearchMatch'
+            ambiguities:
+              type: array
+              items:
+                type: object
+                properties:
+                  entityType:
+                    type: string
+                    example: COMMODITY
+                  candidates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SmartSearchMatch'
     LocationResolveRequest:
       type: object
       required:

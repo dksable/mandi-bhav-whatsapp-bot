@@ -1,5 +1,7 @@
 import { LOCATION_STOPWORDS } from '../data/location-stopwords.js';
 import { containsDevanagari, titleCaseLatin, } from '../normalisers/text.normaliser.js';
+import { env } from '../config/env.js';
+import { locationMatcherService } from '../modules/smart-search/services/location-matcher.service.js';
 import { LocationResolutionService } from '../services/location-resolution.service.js';
 const MARKET_WORDS = ['mandi', 'market', 'मंडी'];
 const LOCATION_PREPOSITIONS = [
@@ -53,6 +55,44 @@ const extractAfterPreposition = (normalisedMessage) => {
     return null;
 };
 export const detectLocation = (normalisedMessage) => {
+    if (env.smartSearch.enabled) {
+        const smartResolution = locationMatcherService.extractLocationFromMessage(normalisedMessage);
+        if (smartResolution.status === 'AMBIGUOUS') {
+            return {
+                raw: null,
+                market: null,
+                district: null,
+                state: null,
+                status: 'AMBIGUOUS',
+                candidates: smartResolution.candidates.map((candidate) => ({
+                    market: candidate.entity.type === 'MARKET'
+                        ? candidate.entity.governmentApiValue
+                        : null,
+                    district: candidate.entity.district,
+                    state: candidate.entity.state,
+                    displayName: candidate.entity.canonicalName,
+                })),
+                requiresMapping: false,
+                matchedTerm: null,
+                confidenceSignal: 'GENERAL',
+            };
+        }
+        if (smartResolution.selected !== null) {
+            const entity = smartResolution.selected.entity;
+            return {
+                raw: entity.canonicalName,
+                market: entity.type === 'MARKET' ? entity.governmentApiValue : null,
+                district: entity.type === 'DISTRICT'
+                    ? entity.governmentApiValue
+                    : entity.district,
+                state: entity.type === 'STATE' ? entity.governmentApiValue : entity.state,
+                status: 'RESOLVED',
+                requiresMapping: false,
+                matchedTerm: smartResolution.selected.matchedAlias,
+                confidenceSignal: 'KNOWN_ALIAS',
+            };
+        }
+    }
     const resolution = locationResolutionService.resolveTextLocation(normalisedMessage);
     if (resolution.status === 'AMBIGUOUS') {
         return {

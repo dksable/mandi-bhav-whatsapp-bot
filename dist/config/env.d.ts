@@ -70,4 +70,15 @@ export declare const env: {
         readonly maxEntries: number;
         readonly storage: "in-memory";
     };
+    readonly smartSearch: {
+        readonly enabled: boolean;
+        readonly highConfidenceThreshold: number;
+        readonly ambiguityThreshold: number;
+        readonly minScoreGap: number;
+        readonly maxCandidates: number;
+        readonly cacheTtlSeconds: number;
+        readonly cacheMaxEntries: number;
+        readonly showAutoCorrection: boolean;
+        readonly clarificationTtlSeconds: number;
+    };
 };

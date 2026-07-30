@@ -1,4 +1,6 @@
 import { COMMODITY_ALIASES } from '../data/commodity-aliases.js';
+import { env } from '../config/env.js';
+import { commodityMatcherService } from '../modules/smart-search/services/commodity-matcher.service.js';
 import { normaliseForDictionaryMatch } from '../normalisers/transliteration.normaliser.js';
 const aliasCandidates = COMMODITY_ALIASES.flatMap((entry) => entry.aliases.map((alias) => ({
     canonicalName: entry.canonicalName,
@@ -33,6 +35,21 @@ const levenshteinDistance = (left, right) => {
     return previous[right.length] ?? Number.MAX_SAFE_INTEGER;
 };
 export const detectCommodity = (normalisedMessage) => {
+    if (env.smartSearch.enabled) {
+        const resolution = commodityMatcherService.extractCommodityFromMessage(normalisedMessage);
+        if (resolution.selected !== null) {
+            return {
+                commodity: resolution.selected.entity.governmentApiValue,
+                matchedTerm: resolution.selected.matchedAlias,
+                matchType: resolution.selected.matchType === 'FUZZY' ? 'FUZZY' : 'EXACT',
+            };
+        }
+        return {
+            commodity: null,
+            matchedTerm: null,
+            matchType: null,
+        };
+    }
     for (const candidate of aliasCandidates) {
         if (hasExactAlias(normalisedMessage, candidate.alias)) {
             return {

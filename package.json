@@ -21,6 +21,8 @@
     "test:conversation": "tsx scripts/test-conversation.ts",
     "location:test": "tsx scripts/test-location-context.ts",
     "conversation:test-session": "tsx scripts/conversation-test-session.ts",
+    "smart-search:test": "tsx scripts/test-smart-search.ts",
+    "smart-search:test-session": "tsx scripts/test-smart-search.ts",
     "voice:check": "tsx scripts/voice-check.ts",
     "voice:transcribe": "tsx scripts/transcribe-audio.ts",
     "whatsapp:test-send": "tsx scripts/send-whatsapp-test.ts"

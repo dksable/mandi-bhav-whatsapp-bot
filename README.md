@@ -12,6 +12,9 @@ Sprint 6 adds deterministic location intelligence, short-lived conversation
 context, and WhatsApp location-message support.
 Sprint 7 adds a repository-pattern conversation memory engine for multi-turn
 WhatsApp conversations.
+Sprint 8 adds deterministic Smart Search so noisy Hindi, Hinglish, English,
+typo, and voice-transcription values resolve to canonical commodity and location
+entities before mandi lookup.
 
 The project currently has no frontend, database, authentication, AI, paid BSP, or
 paid services.
@@ -119,6 +122,16 @@ LOCATION_CACHE_MAX_ENTRIES=1000
 LOCATION_COORDINATE_PRECISION=3
 NEAREST_MANDI_MAX_RESULTS=3
 NEAREST_MANDI_RADIUS_KM=100
+
+SMART_SEARCH_ENABLED=true
+SMART_SEARCH_HIGH_CONFIDENCE_THRESHOLD=0.88
+SMART_SEARCH_AMBIGUITY_THRESHOLD=0.75
+SMART_SEARCH_MIN_SCORE_GAP=0.08
+SMART_SEARCH_MAX_CANDIDATES=3
+SMART_SEARCH_CACHE_TTL_SECONDS=3600
+SMART_SEARCH_CACHE_MAX_ENTRIES=5000
+SMART_SEARCH_SHOW_AUTO_CORRECTION=false
+SMART_SEARCH_CLARIFICATION_TTL_SECONDS=600
 ```
 
 Environment variables are loaded with `dotenv` and validated with `zod`. The
@@ -275,6 +288,31 @@ curl -X POST http://localhost:3000/api/v1/messages/search \
 Full message API documentation is available in
 [docs/message-api.md](docs/message-api.md).
 
+### POST /api/v1/smart-search/commodity
+
+Resolves a noisy commodity name to a canonical Government API value.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/smart-search/commodity \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Onian"}'
+```
+
+### POST /api/v1/smart-search/extract
+
+Extracts canonical commodity and location entities from a farmer message.
+
+```bash
+curl -X POST http://localhost:3000/api/v1/smart-search/extract \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Indoor mandi me onian ka bhav"}'
+```
+
+Smart Search documentation:
+
+- [docs/smart-search-architecture.md](docs/smart-search-architecture.md)
+- [docs/smart-search-testing.md](docs/smart-search-testing.md)
+
 ### POST /api/v1/conversation/respond
 
 Parses a user message, searches mandi prices when enough information is present,
@@ -345,6 +383,25 @@ or PostgreSQL adapters can be added later without changing business logic.
 Conversation memory documentation:
 
 - [docs/conversation-memory.md](docs/conversation-memory.md)
+
+## Smart Search
+
+Smart Search is deterministic and in-memory. It uses dictionaries,
+normalization, known typo handling, phonetic matching, and conservative fuzzy
+matching to resolve noisy user text to trusted canonical values.
+
+Examples:
+
+- `Onion`, `Onions`, `Pyaaz`, `Piyaz`, `Onian`, `प्याज`, and `कांदा` resolve to
+  `Onion`.
+- `Gehu`, `Gehun`, `Gahu`, `Wheat`, `गेहूं`, and `गेहू` resolve to `Wheat`.
+- `Soyabean`, `Soybean`, `Soya bean`, `Soyabin`, and `सोयाबीन` resolve to
+  `Soybean`.
+- `Indoor`, `Indor`, and `इंदौर` resolve to `Indore`.
+- `Lasal Gaon`, `Lasalganv`, and `लासलगांव` resolve to `Lasalgaon`.
+
+Ambiguous terms such as `chana` return candidates for clarification instead of
+silently selecting a low-confidence result.
 
 ## WhatsApp Voice Notes
 
@@ -629,6 +686,8 @@ npm run test:parser -- "Indore mandi me gehu ka bhav"
 npm run test:conversation -- "Indore mandi me gehu ka bhav" --mock
 npm run location:test -- "Gehu ka bhav"
 npm run conversation:test-session
+npm run smart-search:test -- "Pyaaz"
+npm run smart-search:test-session
 npm run whatsapp:test-send -- 919999999999 "Test message"
 npm run voice:check
 ```
@@ -649,6 +708,8 @@ npm run format
 - Only Meta WhatsApp Cloud API test-number integration is implemented.
 - Text, voice-note audio, and WhatsApp location messages are supported.
 - Hindi/Hinglish parser is deterministic and dictionary-based.
+- Smart Search dictionaries are intentionally limited to the current supported
+  commodity and pilot-location catalogue.
 - No frontend.
 - No authentication.
 - No AI or paid APIs are used.
@@ -677,4 +738,6 @@ npm run format
 
 - Harden WhatsApp production operations after test-number validation.
 - Expand Hindi/Hinglish parser dictionaries with more commodities and locations.
+- Expand Smart Search dictionaries for more mandis, districts, varieties, and
+  grades.
 - Add persistence only when product requirements require it.
