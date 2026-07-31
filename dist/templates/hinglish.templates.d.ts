@@ -15,8 +15,8 @@ export declare const hinglishTemplates: {
     readonly unit: "per quintal";
     readonly unavailable: "Available nahi hai";
     readonly noData: "Is search ke liye mandi bhav nahi mila.";
-    readonly missingCommodity: "Kripya fasal ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
-    readonly missingLocation: "Kripya mandi, city ya district ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
+    readonly missingCommodity: "Kaunsi fasal ka bhav chahiye?\n\nExample:\nGehu";
+    readonly missingLocation: "Kis mandi, city ya district ka bhav dekhna hai?\n\nExample:\nIndore mandi";
     readonly missingBoth: "Kripya fasal aur mandi ka naam likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
     readonly greeting: "Namaste 🙏\n\nMandi bhav dekhne ke liye fasal aur mandi ka naam likhein.\n\nExample:\nIndore mandi me gehu ka bhav";
     readonly help: "*Mandi bhav kaise dekhein?*\n\nFasal aur mandi ka naam ek saath likhein.\n\nExamples:\n• Indore mandi gehu\n• Nashik mandi pyaz\n• Jaipur mandi sarson";

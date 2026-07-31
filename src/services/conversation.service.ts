@@ -26,6 +26,7 @@ import {
 } from './location-message.templates.js';
 import { MandiService } from './mandi.service.js';
 import {
+  ConversationQueryState,
   ConversationStatus,
   type ConversationResult,
   type FormattedConversationResponse,
@@ -68,6 +69,25 @@ type ConversationMetadata = {
   recordsFormatted: number;
   staleDataWarningAdded: boolean;
   formatterDurationMs: number;
+  contextHit?: boolean | undefined;
+  expectedFieldBefore?: MissingField | null | undefined;
+  expectedFieldAfter?: MissingField | null | undefined;
+  memoryUsed?: boolean | undefined;
+  commodityResolved?: boolean | undefined;
+  locationResolved?: boolean | undefined;
+  clarificationSent?: boolean | undefined;
+  queryState?: ConversationQueryState | undefined;
+};
+
+type ContextFlowMetadata = {
+  formatterStartedAt: number;
+  memoryUsed: boolean;
+  contextBefore: ConversationContext | null;
+};
+
+type PendingContextResult = {
+  result: ConversationResult;
+  expectedFieldAfter: MissingField | null;
 };
 
 const toConversationResult = (
@@ -101,7 +121,84 @@ const logConversation = (
     formatterDurationMs: metadata.formatterDurationMs,
     staleDataWarningAdded: metadata.staleDataWarningAdded,
     externalApiCalled: result.externalApiCalled,
+    contextHit: metadata.contextHit,
+    expectedFieldBefore: metadata.expectedFieldBefore,
+    expectedFieldAfter: metadata.expectedFieldAfter,
+    memoryUsed: metadata.memoryUsed,
+    commodityResolved: metadata.commodityResolved,
+    locationResolved: metadata.locationResolved,
+    clarificationSent: metadata.clarificationSent,
+    queryState: metadata.queryState,
   });
+};
+
+const hasResolvedLocation = (parsedMessage: ParsedMessage): boolean =>
+  parsedMessage.market !== null ||
+  parsedMessage.district !== null ||
+  parsedMessage.state !== null;
+
+const queryStateFor = (parsedMessage: ParsedMessage): ConversationQueryState => {
+  if (
+    parsedMessage.intent === MessageIntent.GREETING ||
+    parsedMessage.intent === MessageIntent.HELP ||
+    parsedMessage.intent === MessageIntent.CLEAR_LOCATION ||
+    parsedMessage.intent === MessageIntent.SET_LOCATION
+  ) {
+    return ConversationQueryState.UNSUPPORTED;
+  }
+
+  if (parsedMessage.locationRequiresMapping) {
+    return ConversationQueryState.AMBIGUOUS;
+  }
+
+  if (
+    parsedMessage.intent !== MessageIntent.MANDI_PRICE &&
+    parsedMessage.commodity === null &&
+    !hasResolvedLocation(parsedMessage)
+  ) {
+    return ConversationQueryState.UNSUPPORTED;
+  }
+
+  if (parsedMessage.commodity === null) {
+    return ConversationQueryState.NEEDS_COMMODITY;
+  }
+
+  if (!hasResolvedLocation(parsedMessage)) {
+    return ConversationQueryState.NEEDS_LOCATION;
+  }
+
+  return ConversationQueryState.COMPLETE;
+};
+
+const missingFieldsForState = (
+  state: ConversationQueryState,
+): MissingField[] => {
+  if (state === ConversationQueryState.NEEDS_COMMODITY) {
+    return ['COMMODITY'];
+  }
+
+  if (state === ConversationQueryState.NEEDS_LOCATION) {
+    return ['LOCATION'];
+  }
+
+  return [];
+};
+
+const withControlledMissingFields = (
+  parsedMessage: ParsedMessage,
+): ParsedMessage => {
+  const missingFields = missingFieldsForState(queryStateFor(parsedMessage));
+
+  return {
+    ...parsedMessage,
+    intent:
+      parsedMessage.intent === MessageIntent.UNKNOWN &&
+      missingFields.length > 0
+        ? MessageIntent.MANDI_PRICE
+        : parsedMessage.intent,
+    missingFields:
+      missingFields.length > 0 ? missingFields : parsedMessage.missingFields,
+  };
 };
 
 export class ConversationService {
@@ -130,6 +227,9 @@ export class ConversationService {
       memoryResolved !== null
         ? this.applyResolvedMemory(baseParsedMessage, memoryResolved)
         : baseParsedMessage;
+    const contextBefore = options.contextKey
+      ? this.contextStore.get(options.contextKey)
+      : null;
 
     if (
       options.phoneNumber &&
@@ -143,6 +243,11 @@ export class ConversationService {
         parsedMessage,
         limit,
         options,
+        {
+          formatterStartedAt,
+          memoryUsed: memoryResolved?.memoryUsed ?? false,
+          contextBefore,
+        },
       );
 
       if (contextualResult !== null) {
@@ -169,6 +274,14 @@ export class ConversationService {
         recordsFormatted: 0,
         staleDataWarningAdded: false,
         formatterDurationMs: Date.now() - formatterStartedAt,
+        contextHit: contextBefore !== null,
+        expectedFieldBefore: contextBefore?.expectedField ?? null,
+        expectedFieldAfter: contextBefore?.expectedField ?? null,
+        memoryUsed: memoryResolved?.memoryUsed ?? false,
+        commodityResolved: parsedMessage.commodity !== null,
+        locationResolved: hasResolvedLocation(parsedMessage),
+        clarificationSent: false,
+        queryState: ConversationQueryState.UNSUPPORTED,
       });
       await this.saveMemoryResponse(memoryResolved, result.replyText);
 
@@ -192,40 +305,57 @@ export class ConversationService {
           recordsFormatted: 0,
           staleDataWarningAdded: false,
           formatterDurationMs: Date.now() - formatterStartedAt,
+          contextHit: contextBefore !== null,
+          expectedFieldBefore: contextBefore?.expectedField ?? null,
+          expectedFieldAfter: contextBefore?.expectedField ?? null,
+          memoryUsed: memoryResolved?.memoryUsed ?? false,
+          commodityResolved: parsedMessage.commodity !== null,
+          locationResolved: hasResolvedLocation(parsedMessage),
+          clarificationSent: true,
+          queryState: ConversationQueryState.AMBIGUOUS,
         });
         await this.saveMemoryResponse(memoryResolved, formatted.replyText);
         return formatted;
       }
     }
 
-    if (
-      parsedMessage.missingFields.length > 0 ||
-      parsedMessage.locationRequiresMapping
-    ) {
-      const formatted = formatClarificationConversation(parsedMessage);
-      const result = toConversationResult(formatted, {
-        source: null,
-        cache: null,
-        externalApiCalled: false,
-      });
-      logConversation(parsedMessage, result, options, {
+    const controlledParsedMessage = withControlledMissingFields(parsedMessage);
+    const queryState = queryStateFor(controlledParsedMessage);
+
+    if (queryState !== ConversationQueryState.COMPLETE) {
+      const pending = this.toPendingContextResult(
+        controlledParsedMessage,
+        options.contextKey,
+      );
+      logConversation(controlledParsedMessage, pending.result, options, {
         recordsFormatted: 0,
         staleDataWarningAdded: false,
         formatterDurationMs: Date.now() - formatterStartedAt,
+        contextHit: contextBefore !== null,
+        expectedFieldBefore: contextBefore?.expectedField ?? null,
+        expectedFieldAfter: pending.expectedFieldAfter,
+        memoryUsed: memoryResolved?.memoryUsed ?? false,
+        commodityResolved: controlledParsedMessage.commodity !== null,
+        locationResolved: hasResolvedLocation(controlledParsedMessage),
+        clarificationSent:
+          queryState === ConversationQueryState.NEEDS_COMMODITY ||
+          queryState === ConversationQueryState.NEEDS_LOCATION ||
+          queryState === ConversationQueryState.AMBIGUOUS,
+        queryState,
       });
-      await this.saveMemoryResponse(memoryResolved, result.replyText);
+      await this.saveMemoryResponse(memoryResolved, pending.result.replyText);
 
-      return result;
+      return pending.result;
     }
 
     try {
       const mandiResult = await this.callMandiService(
-        parsedMessage,
+        controlledParsedMessage,
         limit,
         options,
       );
       const { formatted, metadata } = formatMandiPriceConversation({
-        parsedMessage,
+        parsedMessage: controlledParsedMessage,
         prices: mandiResult.prices,
         requestedLimit: limit,
       });
@@ -235,11 +365,22 @@ export class ConversationService {
         externalApiCalled: true,
       });
 
-      logConversation(parsedMessage, result, options, {
+      logConversation(controlledParsedMessage, result, options, {
         ...metadata,
         formatterDurationMs: Date.now() - formatterStartedAt,
+        contextHit: contextBefore !== null,
+        expectedFieldBefore: contextBefore?.expectedField ?? null,
+        expectedFieldAfter: null,
+        memoryUsed: memoryResolved?.memoryUsed ?? false,
+        commodityResolved: true,
+        locationResolved: true,
+        clarificationSent: false,
+        queryState,
       });
       await this.saveMemoryResponse(memoryResolved, result.replyText);
+      if (options.contextKey) {
+        this.clearPendingAfterSearch(options.contextKey);
+      }
 
       return result;
     } catch (error) {
@@ -263,10 +404,18 @@ export class ConversationService {
             externalApiCalled: true,
           },
         );
-        logConversation(parsedMessage, result, options, {
+        logConversation(controlledParsedMessage, result, options, {
           recordsFormatted: 0,
           staleDataWarningAdded: false,
           formatterDurationMs: Date.now() - formatterStartedAt,
+          contextHit: contextBefore !== null,
+          expectedFieldBefore: contextBefore?.expectedField ?? null,
+          expectedFieldAfter: contextBefore?.expectedField ?? null,
+          memoryUsed: memoryResolved?.memoryUsed ?? false,
+          commodityResolved: controlledParsedMessage.commodity !== null,
+          locationResolved: hasResolvedLocation(controlledParsedMessage),
+          clarificationSent: false,
+          queryState,
         });
         await this.saveMemoryResponse(memoryResolved, result.replyText);
 
@@ -325,6 +474,7 @@ export class ConversationService {
     limit: number,
     options: Required<Pick<ConversationServiceOptions, 'requestId'>> &
       Pick<ConversationServiceOptions, 'contextKey'>,
+    metadata: ContextFlowMetadata,
   ): Promise<ConversationResult | null> {
     if (!options.contextKey || !env.conversationContext.enabled) {
       return null;
@@ -332,10 +482,24 @@ export class ConversationService {
 
     if (parsedMessage.intent === MessageIntent.CLEAR_LOCATION) {
       this.contextStore.clear(options.contextKey);
-      return this.toLocationGuidanceResult(
+      const result = this.toLocationGuidanceResult(
         parsedMessage,
         formatLocationCleared(parsedMessage.language),
       );
+      logConversation(parsedMessage, result, options, {
+        recordsFormatted: 0,
+        staleDataWarningAdded: false,
+        formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+        contextHit: metadata.contextBefore !== null,
+        expectedFieldBefore: metadata.contextBefore?.expectedField ?? null,
+        expectedFieldAfter: null,
+        memoryUsed: metadata.memoryUsed,
+        commodityResolved: parsedMessage.commodity !== null,
+        locationResolved: hasResolvedLocation(parsedMessage),
+        clarificationSent: false,
+        queryState: ConversationQueryState.UNSUPPORTED,
+      });
+      return result;
     }
 
     const existingContext = this.contextStore.get(options.contextKey);
@@ -351,20 +515,48 @@ export class ConversationService {
           parsedMessage,
           currentResolution.candidates,
         );
-        return this.toLocationGuidanceResult(
+        const result = this.toLocationGuidanceResult(
           parsedMessage,
           formatAmbiguousLocation(
             currentResolution.candidates,
             parsedMessage.language,
           ),
         );
+        logConversation(parsedMessage, result, options, {
+          recordsFormatted: 0,
+          staleDataWarningAdded: false,
+          formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+          contextHit: metadata.contextBefore !== null,
+          expectedFieldBefore: metadata.contextBefore?.expectedField ?? null,
+          expectedFieldAfter: 'LOCATION',
+          memoryUsed: metadata.memoryUsed,
+          commodityResolved: parsedMessage.commodity !== null,
+          locationResolved: false,
+          clarificationSent: true,
+          queryState: ConversationQueryState.AMBIGUOUS,
+        });
+        return result;
       }
 
       if (currentResolution.selected === null) {
-        return this.toLocationGuidanceResult(
+        const result = this.toLocationGuidanceResult(
           parsedMessage,
           formatLocationNotFound(parsedMessage.language),
         );
+        logConversation(parsedMessage, result, options, {
+          recordsFormatted: 0,
+          staleDataWarningAdded: false,
+          formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+          contextHit: metadata.contextBefore !== null,
+          expectedFieldBefore: metadata.contextBefore?.expectedField ?? null,
+          expectedFieldAfter: metadata.contextBefore?.expectedField ?? null,
+          memoryUsed: metadata.memoryUsed,
+          commodityResolved: parsedMessage.commodity !== null,
+          locationResolved: false,
+          clarificationSent: true,
+          queryState: ConversationQueryState.NEEDS_LOCATION,
+        });
+        return result;
       }
 
       this.savePreferredLocation(
@@ -372,10 +564,24 @@ export class ConversationService {
         parsedMessage,
         currentResolution.selected,
       );
-      return this.toLocationGuidanceResult(
+      const result = this.toLocationGuidanceResult(
         parsedMessage,
         formatLocationSaved(currentResolution.selected, parsedMessage.language),
       );
+      logConversation(parsedMessage, result, options, {
+        recordsFormatted: 0,
+        staleDataWarningAdded: false,
+        formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+        contextHit: metadata.contextBefore !== null,
+        expectedFieldBefore: metadata.contextBefore?.expectedField ?? null,
+        expectedFieldAfter: null,
+        memoryUsed: metadata.memoryUsed,
+        commodityResolved: parsedMessage.commodity !== null,
+        locationResolved: true,
+        clarificationSent: false,
+        queryState: ConversationQueryState.UNSUPPORTED,
+      });
+      return result;
     }
 
     if (
@@ -399,7 +605,21 @@ export class ConversationService {
       const merged = this.mergeParsedMessage(parsedMessage, existingContext, {
         location: ambiguityResolution.selected,
       });
-      return await this.respondToMergedMessage(merged, limit, options);
+      const result = await this.respondToMergedMessage(merged, limit, options);
+      logConversation(merged, result, options, {
+        recordsFormatted: result.prices.length,
+        staleDataWarningAdded: false,
+        formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+        contextHit: existingContext !== null,
+        expectedFieldBefore: existingContext?.expectedField ?? null,
+        expectedFieldAfter: null,
+        memoryUsed: metadata.memoryUsed,
+        commodityResolved: true,
+        locationResolved: true,
+        clarificationSent: false,
+        queryState: ConversationQueryState.COMPLETE,
+      });
+      return result;
     }
 
     if (currentResolution.status === 'AMBIGUOUS') {
@@ -408,13 +628,27 @@ export class ConversationService {
         parsedMessage,
         currentResolution.candidates,
       );
-      return this.toLocationGuidanceResult(
+      const result = this.toLocationGuidanceResult(
         parsedMessage,
         formatAmbiguousLocation(
           currentResolution.candidates,
           parsedMessage.language,
         ),
       );
+      logConversation(parsedMessage, result, options, {
+        recordsFormatted: 0,
+        staleDataWarningAdded: false,
+        formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+        contextHit: existingContext !== null,
+        expectedFieldBefore: existingContext?.expectedField ?? null,
+        expectedFieldAfter: 'LOCATION',
+        memoryUsed: metadata.memoryUsed,
+        commodityResolved: parsedMessage.commodity !== null,
+        locationResolved: false,
+        clarificationSent: true,
+        queryState: ConversationQueryState.AMBIGUOUS,
+      });
+      return result;
     }
 
     const merged = this.mergeParsedMessage(parsedMessage, existingContext, {
@@ -426,11 +660,38 @@ export class ConversationService {
     }
 
     if (merged.missingFields.length > 0 || merged.locationRequiresMapping) {
-      this.savePendingContext(options.contextKey, merged);
-      return null;
+      const pending = this.toPendingContextResult(merged, options.contextKey);
+      logConversation(merged, pending.result, options, {
+        recordsFormatted: 0,
+        staleDataWarningAdded: false,
+        formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+        contextHit: existingContext !== null,
+        expectedFieldBefore: existingContext?.expectedField ?? null,
+        expectedFieldAfter: pending.expectedFieldAfter,
+        memoryUsed: metadata.memoryUsed,
+        commodityResolved: merged.commodity !== null,
+        locationResolved: hasResolvedLocation(merged),
+        clarificationSent: true,
+        queryState: queryStateFor(merged),
+      });
+      return pending.result;
     }
 
-    return await this.respondToMergedMessage(merged, limit, options);
+    const result = await this.respondToMergedMessage(merged, limit, options);
+    logConversation(merged, result, options, {
+      recordsFormatted: result.prices.length,
+      staleDataWarningAdded: false,
+      formatterDurationMs: Date.now() - metadata.formatterStartedAt,
+      contextHit: existingContext !== null,
+      expectedFieldBefore: existingContext?.expectedField ?? null,
+      expectedFieldAfter: null,
+      memoryUsed: metadata.memoryUsed,
+      commodityResolved: true,
+      locationResolved: true,
+      clarificationSent: false,
+      queryState: ConversationQueryState.COMPLETE,
+    });
+    return result;
   }
 
   private mergeParsedMessage(
@@ -462,6 +723,8 @@ export class ConversationService {
     const hasLocation = market !== null || district !== null || state !== null;
     const inferredMandiIntent =
       parsedMessage.intent === MessageIntent.MANDI_PRICE ||
+      (parsedMessage.intent === MessageIntent.UNKNOWN &&
+        (commodity !== null || hasLocation)) ||
       (context?.expectedField !== null &&
         context?.expectedField !== undefined &&
         (commodity !== null || hasLocation));
@@ -519,6 +782,28 @@ export class ConversationService {
       cache: mandiResult.cache,
       externalApiCalled: true,
     });
+  }
+
+  private toPendingContextResult(
+    parsedMessage: ParsedMessage,
+    contextKey: string | undefined,
+  ): PendingContextResult {
+    const controlledParsedMessage = withControlledMissingFields(parsedMessage);
+
+    if (contextKey) {
+      this.savePendingContext(contextKey, controlledParsedMessage);
+    }
+
+    const formatted = formatClarificationConversation(controlledParsedMessage);
+
+    return {
+      result: toConversationResult(formatted, {
+        source: null,
+        cache: null,
+        externalApiCalled: false,
+      }),
+      expectedFieldAfter: controlledParsedMessage.missingFields[0] ?? null,
+    };
   }
 
   private savePendingContext(
@@ -618,18 +903,9 @@ export class ConversationService {
     limit: number,
     options: ConversationServiceOptions,
   ): Promise<MandiPricesResult> {
-    const hasLocation =
-      parsedMessage.market !== null ||
-      parsedMessage.district !== null ||
-      parsedMessage.state !== null;
-
-    if (parsedMessage.commodity === null || !hasLocation) {
-      throw new AppError('Parsed conversation query is incomplete', 500);
-    }
-
     return this.mandiService.getMandiPrices(
       {
-        commodity: parsedMessage.commodity,
+        commodity: parsedMessage.commodity ?? undefined,
         market: parsedMessage.market ?? undefined,
         district: parsedMessage.district ?? undefined,
         state: parsedMessage.state ?? undefined,

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExternalServiceError } from '../../src/errors/external-service-error.js';
 import { ConversationContextStore } from '../../src/services/conversation-context.store.js';
 import { ConversationService } from '../../src/services/conversation.service.js';
@@ -40,6 +40,10 @@ const mandiResult = (prices: MandiPrice[]): MandiPricesResult => ({
 });
 
 describe('ConversationService', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     ['Namaste', ConversationStatus.GUIDANCE],
     ['help', ConversationStatus.GUIDANCE],
@@ -144,6 +148,9 @@ describe('ConversationService', () => {
       requestId: 'request-1',
       contextKey: 'context-1',
     });
+    expect(first.replyText).toContain('Kis mandi');
+    expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
+
     const second = await service.respond('Indore mandi', 3, {
       requestId: 'request-2',
       contextKey: 'context-1',
@@ -158,6 +165,161 @@ describe('ConversationService', () => {
       { requestId: 'request-2' },
     );
     expect(second.status).toBe(ConversationStatus.DATA_FOUND);
+  });
+
+  it('completes location-first flow when user replies with commodity', async () => {
+    const contextStore = new ConversationContextStore();
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(serviceMock, contextStore);
+
+    const first = await service.respond('Indore mandi', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-1',
+    });
+
+    expect(first.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
+    expect(first.replyText).toContain('Kaunsi fasal');
+    expect(contextStore.get('context-1')).toMatchObject({
+      expectedField: 'COMMODITY',
+      market: 'Indore',
+    });
+    expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
+
+    const second = await service.respond('Gehu', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-1',
+    });
+
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Indore',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(contextStore.get('context-1')).toMatchObject({
+      expectedField: null,
+      commodity: null,
+      market: null,
+    });
+    expect(second.status).toBe(ConversationStatus.DATA_FOUND);
+  });
+
+  it('keeps voice first turn context for text second turn', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+    );
+
+    const voiceTurn = await service.respond('Indore mandi', 3, {
+      requestId: 'request-voice',
+      contextKey: 'same-sender-context',
+      phoneNumber: '919876543212',
+    });
+    const textTurn = await service.respond('Gehu', 3, {
+      requestId: 'request-text',
+      contextKey: 'same-sender-context',
+      phoneNumber: '919876543212',
+    });
+
+    expect(voiceTurn.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Indore',
+      }),
+      { requestId: 'request-text' },
+    );
+    expect(textTurn.status).toBe(ConversationStatus.DATA_FOUND);
+  });
+
+  it('does not reuse expired pending context', async () => {
+    vi.useFakeTimers();
+    const contextStore = new ConversationContextStore();
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(serviceMock, contextStore);
+
+    await service.respond('Gehu ka bhav', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-expired',
+    });
+    vi.advanceTimersByTime(1_801_000);
+    const result = await service.respond('Indore mandi', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-expired',
+    });
+
+    expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
+    expect(result.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
+    expect(result.replyText).toContain('Kaunsi fasal');
+  });
+
+  it('reset clears pending context before the next turn', async () => {
+    const contextStore = new ConversationContextStore();
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(mandiResult([price()])),
+    };
+    const service = new ConversationService(serviceMock, contextStore);
+
+    await service.respond('Gehu ka bhav', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-reset',
+    });
+    const reset = await service.respond('reset context', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-reset',
+    });
+    const next = await service.respond('Indore mandi', 3, {
+      requestId: 'request-3',
+      contextKey: 'context-reset',
+    });
+
+    expect(reset.status).toBe(ConversationStatus.GUIDANCE);
+    expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
+    expect(next.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
+    expect(next.replyText).toContain('Kaunsi fasal');
+  });
+
+  it('current explicit values override stored pending context', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(
+        mandiResult([
+          price({
+            market: 'Ujjain',
+            district: 'Ujjain',
+          }),
+        ]),
+      ),
+    };
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+    );
+
+    await service.respond('Indore mandi', 3, {
+      requestId: 'request-1',
+      contextKey: 'context-override',
+    });
+    const result = await service.respond('Ujjain mandi me gehu ka bhav', 3, {
+      requestId: 'request-2',
+      contextKey: 'context-override',
+    });
+
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        market: 'Ujjain',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(result.status).toBe(ConversationStatus.DATA_FOUND);
   });
 
   it('uses saved preferred location for commodity-only follow-up', async () => {

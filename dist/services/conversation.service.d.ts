@@ -32,6 +32,7 @@ export declare class ConversationService {
     private tryRespondWithContext;
     private mergeParsedMessage;
     private respondToMergedMessage;
+    private toPendingContextResult;
     private savePendingContext;
     private saveAmbiguity;
     private savePreferredLocation;

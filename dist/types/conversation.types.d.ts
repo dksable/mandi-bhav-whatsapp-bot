@@ -10,6 +10,13 @@ export declare enum ConversationStatus {
     EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR",
     INVALID_INPUT = "INVALID_INPUT"
 }
+export declare enum ConversationQueryState {
+    COMPLETE = "COMPLETE",
+    NEEDS_COMMODITY = "NEEDS_COMMODITY",
+    NEEDS_LOCATION = "NEEDS_LOCATION",
+    AMBIGUOUS = "AMBIGUOUS",
+    UNSUPPORTED = "UNSUPPORTED"
+}
 export type FormattedConversationResponse = {
     status: ConversationStatus;
     language: MessageLanguage;

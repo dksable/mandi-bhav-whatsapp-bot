@@ -5,6 +5,7 @@ import unsupportedImage from '../fixtures/whatsapp/unsupported-image.json' with 
 import statusDelivered from '../fixtures/whatsapp/status-delivered.json' with { type: 'json' };
 import { clearProcessedMessageCache } from '../../src/cache/processed-message.cache.js';
 import { createConversationContextKey } from '../../src/services/conversation-context.store.js';
+import { ConversationService } from '../../src/services/conversation.service.js';
 import { WhatsAppEventService } from '../../src/services/whatsapp-event.service.js';
 
 type SendTextReplyInput = {
@@ -12,6 +13,36 @@ type SendTextReplyInput = {
   replyText: string;
   incomingMessageId?: string | undefined;
 };
+
+const textPayload = (body: string, messageId: string) => ({
+  object: 'whatsapp_business_account',
+  entry: [
+    {
+      id: 'fake-business-account-id',
+      changes: [
+        {
+          field: 'messages',
+          value: {
+            metadata: {
+              phone_number_id: '1234567890',
+            },
+            messages: [
+              {
+                from: '919876543210',
+                id: messageId,
+                timestamp: '1780000000',
+                type: 'text',
+                text: {
+                  body,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+});
 
 describe('WhatsAppEventService', () => {
   beforeEach(() => {
@@ -142,6 +173,30 @@ describe('WhatsAppEventService', () => {
       .calls[0]?.[0] as SendTextReplyInput | undefined;
 
     expect(firstCall?.replyText).toContain('problem aa rahi hai');
+  });
+
+  it('incomplete mandi query sends clarification instead of generic fallback', async () => {
+    const conversationService = new ConversationService({
+      getMandiPrices: vi.fn(),
+    });
+    const whatsappMessageService = {
+      sendTextReply: vi.fn().mockResolvedValue({}),
+    };
+    const service = new WhatsAppEventService(
+      conversationService,
+      whatsappMessageService,
+      { processVoiceMessage: vi.fn() },
+    );
+
+    await service.processEvent(textPayload('Indore mandi', 'wamid.incomplete'), {
+      requestId: 'request-1',
+    });
+
+    const firstCall = whatsappMessageService.sendTextReply.mock
+      .calls[0]?.[0] as SendTextReplyInput | undefined;
+
+    expect(firstCall?.replyText).toContain('Kaunsi fasal');
+    expect(firstCall?.replyText).not.toContain('problem aa rahi hai');
   });
 
   it('audio message calls voice service and skips text conversation service', async () => {

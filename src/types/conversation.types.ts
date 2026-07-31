@@ -16,6 +16,14 @@ export enum ConversationStatus {
   INVALID_INPUT = 'INVALID_INPUT',
 }
 
+export enum ConversationQueryState {
+  COMPLETE = 'COMPLETE',
+  NEEDS_COMMODITY = 'NEEDS_COMMODITY',
+  NEEDS_LOCATION = 'NEEDS_LOCATION',
+  AMBIGUOUS = 'AMBIGUOUS',
+  UNSUPPORTED = 'UNSUPPORTED',
+}
+
 export type FormattedConversationResponse = {
   status: ConversationStatus;
   language: MessageLanguage;

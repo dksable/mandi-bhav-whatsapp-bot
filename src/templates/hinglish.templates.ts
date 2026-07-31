@@ -17,9 +17,9 @@ export const hinglishTemplates = {
   unavailable: 'Available nahi hai',
   noData: 'Is search ke liye mandi bhav nahi mila.',
   missingCommodity:
-    'Kripya fasal ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav',
+    'Kaunsi fasal ka bhav chahiye?\n\nExample:\nGehu',
   missingLocation:
-    'Kripya mandi, city ya district ka naam bhi likhein.\n\nExample:\nIndore mandi me gehu ka bhav',
+    'Kis mandi, city ya district ka bhav dekhna hai?\n\nExample:\nIndore mandi',
   missingBoth:
     'Kripya fasal aur mandi ka naam likhein.\n\nExample:\nIndore mandi me gehu ka bhav',
   greeting:

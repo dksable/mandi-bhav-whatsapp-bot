@@ -16,6 +16,23 @@ const toParsedQueryResponse = (parsedMessage) => ({
     missingFields: parsedMessage.missingFields,
     confidence: parsedMessage.confidence,
 });
+const hasResolvedLocation = (parsedMessage) => parsedMessage.market !== null ||
+    parsedMessage.district !== null ||
+    parsedMessage.state !== null;
+const controlledMissingFieldsFor = (parsedMessage) => {
+    if (parsedMessage.intent !== MessageIntent.MANDI_PRICE &&
+        parsedMessage.commodity === null &&
+        !hasResolvedLocation(parsedMessage)) {
+        return [];
+    }
+    if (parsedMessage.commodity === null) {
+        return ['COMMODITY'];
+    }
+    if (!hasResolvedLocation(parsedMessage)) {
+        return ['LOCATION'];
+    }
+    return [];
+};
 const logParserResult = (parsedMessage, options, governmentApiCalled, processingTimeMs) => {
     logger.info('Message parsed', {
         requestId: options.requestId,
@@ -43,6 +60,17 @@ export class MessageQueryService {
     async search(message, limit, options) {
         const startedAt = Date.now();
         const parsedMessage = parseMessage(message);
+        const controlledMissingFields = controlledMissingFieldsFor(parsedMessage);
+        const controlledParsedMessage = {
+            ...parsedMessage,
+            intent: parsedMessage.intent === MessageIntent.UNKNOWN &&
+                controlledMissingFields.length > 0
+                ? MessageIntent.MANDI_PRICE
+                : parsedMessage.intent,
+            missingFields: controlledMissingFields.length > 0
+                ? controlledMissingFields
+                : parsedMessage.missingFields,
+        };
         if (parsedMessage.intent === MessageIntent.GREETING) {
             const template = getGreetingTemplate(parsedMessage.language);
             logParserResult(parsedMessage, options, false, Date.now() - startedAt);
@@ -70,7 +98,7 @@ export class MessageQueryService {
                 },
             };
         }
-        if (parsedMessage.intent !== MessageIntent.MANDI_PRICE) {
+        if (controlledParsedMessage.intent !== MessageIntent.MANDI_PRICE) {
             const template = getUnsupportedTemplate(parsedMessage.language);
             logParserResult(parsedMessage, options, false, Date.now() - startedAt);
             return {
@@ -84,14 +112,14 @@ export class MessageQueryService {
                 },
             };
         }
-        if (parsedMessage.missingFields.length > 0) {
-            const template = getMissingFieldsTemplate(parsedMessage.language, parsedMessage.missingFields);
-            logParserResult(parsedMessage, options, false, Date.now() - startedAt);
+        if (controlledParsedMessage.missingFields.length > 0) {
+            const template = getMissingFieldsTemplate(controlledParsedMessage.language, controlledParsedMessage.missingFields);
+            logParserResult(controlledParsedMessage, options, false, Date.now() - startedAt);
             return {
                 message: template.message,
                 data: {
                     status: 'NEEDS_CLARIFICATION',
-                    parsedQuery: toParsedQueryResponse(parsedMessage),
+                    parsedQuery: toParsedQueryResponse(controlledParsedMessage),
                     suggestion: template.suggestion,
                 },
             };
@@ -111,13 +139,13 @@ export class MessageQueryService {
             };
         }
         try {
-            const mandiResult = await this.callMandiService(parsedMessage, limit, options);
-            logParserResult(parsedMessage, options, true, Date.now() - startedAt);
-            return this.toSearchResult(parsedMessage, mandiResult, options.requestId);
+            const mandiResult = await this.callMandiService(controlledParsedMessage, limit, options);
+            logParserResult(controlledParsedMessage, options, true, Date.now() - startedAt);
+            return this.toSearchResult(controlledParsedMessage, mandiResult, options.requestId);
         }
         catch (error) {
             if (error instanceof ExternalServiceError) {
-                logParserResult(parsedMessage, options, true, Date.now() - startedAt);
+                logParserResult(controlledParsedMessage, options, true, Date.now() - startedAt);
                 throw new AppError(getExternalDataUnavailableMessage(parsedMessage.language), error.statusCode);
             }
             throw error instanceof Error
@@ -126,14 +154,8 @@ export class MessageQueryService {
         }
     }
     async callMandiService(parsedMessage, limit, options) {
-        const hasLocation = parsedMessage.market !== null ||
-            parsedMessage.district !== null ||
-            parsedMessage.state !== null;
-        if (parsedMessage.commodity === null || !hasLocation) {
-            throw new AppError('Parsed mandi query is incomplete', 500);
-        }
         return this.mandiService.getMandiPrices({
-            commodity: parsedMessage.commodity,
+            commodity: parsedMessage.commodity ?? undefined,
             market: parsedMessage.market ?? undefined,
             district: parsedMessage.district ?? undefined,
             state: parsedMessage.state ?? undefined,
