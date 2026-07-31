@@ -221,4 +221,45 @@ describe('ConversationService', () => {
     );
     expect(result.status).toBe(ConversationStatus.DATA_FOUND);
   });
+
+  it('uses state from phone memory without requiring a market', async () => {
+    const serviceMock = {
+      getMandiPrices: vi.fn().mockResolvedValue(
+        mandiResult([
+          price({
+            market: 'Bhopal',
+            district: 'Bhopal',
+            state: 'Madhya Pradesh',
+          }),
+        ]),
+      ),
+    };
+    const memoryService = new ConversationMemoryService(
+      new InMemoryConversationMemoryRepository(),
+    );
+    const service = new ConversationService(
+      serviceMock,
+      new ConversationContextStore(),
+      undefined,
+      memoryService,
+    );
+
+    await service.respond('MP mandi ka bhav', 3, {
+      requestId: 'request-1',
+      phoneNumber: '919876543211',
+    });
+    const result = await service.respond('Gehu', 3, {
+      requestId: 'request-2',
+      phoneNumber: '919876543211',
+    });
+
+    expect(serviceMock.getMandiPrices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        commodity: 'Wheat',
+        state: 'Madhya Pradesh',
+      }),
+      { requestId: 'request-2' },
+    );
+    expect(result.status).toBe(ConversationStatus.DATA_FOUND);
+  });
 });

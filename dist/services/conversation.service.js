@@ -374,12 +374,15 @@ export class ConversationService {
         });
     }
     async callMandiService(parsedMessage, limit, options) {
-        if (parsedMessage.commodity === null || parsedMessage.market === null) {
+        const hasLocation = parsedMessage.market !== null ||
+            parsedMessage.district !== null ||
+            parsedMessage.state !== null;
+        if (parsedMessage.commodity === null || !hasLocation) {
             throw new AppError('Parsed conversation query is incomplete', 500);
         }
         return this.mandiService.getMandiPrices({
             commodity: parsedMessage.commodity,
-            market: parsedMessage.market,
+            market: parsedMessage.market ?? undefined,
             district: parsedMessage.district ?? undefined,
             state: parsedMessage.state ?? undefined,
             limit,
