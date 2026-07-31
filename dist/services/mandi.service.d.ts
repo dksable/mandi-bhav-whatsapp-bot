@@ -14,6 +14,7 @@ export declare class MandiService {
     private readonly dataGovClient;
     constructor(dataGovClient?: DataGovPriceClient);
     getMandiPrices(query: MandiQuery, options: ServiceOptions): Promise<MandiPricesResult>;
+    private fetchAndNormalizeMandiPrices;
 }
 export declare const clearMandiPriceCache: () => void;
 export {};

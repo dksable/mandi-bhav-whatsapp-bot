@@ -23,6 +23,9 @@
     "conversation:test-session": "tsx scripts/conversation-test-session.ts",
     "smart-search:test": "tsx scripts/test-smart-search.ts",
     "smart-search:test-session": "tsx scripts/test-smart-search.ts",
+    "cache:clear": "tsx src/scripts/cache-tools.ts clear",
+    "cache:stats": "tsx src/scripts/cache-tools.ts stats",
+    "mandi:cache:perf": "tsx scripts/test-mandi-cache-performance.ts",
     "voice:check": "tsx scripts/voice-check.ts",
     "voice:transcribe": "tsx scripts/transcribe-audio.ts",
     "whatsapp:test-send": "tsx scripts/send-whatsapp-test.ts"

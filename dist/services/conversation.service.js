@@ -80,8 +80,7 @@ const withControlledMissingFields = (parsedMessage) => {
     const missingFields = missingFieldsForState(queryStateFor(parsedMessage));
     return {
         ...parsedMessage,
-        intent: parsedMessage.intent === MessageIntent.UNKNOWN &&
-            missingFields.length > 0
+        intent: parsedMessage.intent === MessageIntent.UNKNOWN && missingFields.length > 0
             ? MessageIntent.MANDI_PRICE
             : parsedMessage.intent,
         missingFields: missingFields.length > 0 ? missingFields : parsedMessage.missingFields,

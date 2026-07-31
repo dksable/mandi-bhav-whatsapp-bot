@@ -4,13 +4,41 @@ import { dataGovResponseSchema, } from '../schemas/dataGov-response.schema.js';
 import { ExternalServiceError } from '../errors/external-service-error.js';
 import { logger } from '../utils/logger.js';
 import { sanitizeUrlForLogging } from '../utils/safe-url.js';
-const RETRYABLE_STATUS_CODES = new Set([429, 500, 502, 503, 504]);
-const MAX_RETRIES = 2;
+import { mandiCacheMetricsService } from '../services/mandi-cache-metrics.service.js';
+const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
 const normalizeBaseUrl = (baseUrl) => baseUrl.replace(/\/+$/, '').replace(/\/resource$/u, '');
 const delay = async (ms) => {
     await new Promise((resolve) => {
         setTimeout(resolve, ms);
     });
+};
+const parseRetryAfterMs = (value) => {
+    if (typeof value !== 'string') {
+        return null;
+    }
+    const seconds = Number(value);
+    if (Number.isFinite(seconds)) {
+        return Math.max(0, seconds * 1000);
+    }
+    const dateMs = Date.parse(value);
+    if (Number.isFinite(dateMs)) {
+        return Math.max(0, dateMs - Date.now());
+    }
+    return null;
+};
+const getRetryDelayMs = (error, attempt) => {
+    const retryAfterMs = axios.isAxiosError(error)
+        ? parseRetryAfterMs(error.response?.headers?.['retry-after'])
+        : null;
+    if (retryAfterMs !== null) {
+        return Math.min(retryAfterMs, env.dataGovRetry.maxDelayMs);
+    }
+    const exponentialDelay = Math.min(env.dataGovRetry.baseDelayMs * 2 ** attempt, env.dataGovRetry.maxDelayMs);
+    if (!env.dataGovRetry.jitter) {
+        return exponentialDelay;
+    }
+    const jitterMs = Math.floor(Math.random() * env.dataGovRetry.baseDelayMs);
+    return Math.min(exponentialDelay + jitterMs, env.dataGovRetry.maxDelayMs);
 };
 const isRetryableError = (error) => {
     if (!axios.isAxiosError(error)) {
@@ -55,13 +83,15 @@ export class DataGovClient {
         const resourcePath = `/resource/${env.dataGov.resourceId}`;
         const requestUrl = this.buildLoggableRequestUrl(resourcePath, params);
         const startedAt = Date.now();
-        for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+        const maxAttempts = env.dataGovRetry.maxAttempts;
+        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
             try {
                 logger.info('Government mandi API request started', {
                     requestId: options.requestId,
                     endpoint: '/api/v1/mandi',
                     url: requestUrl,
                     attempt: attempt + 1,
+                    maxAttempts,
                 });
                 const response = await this.httpClient.get(resourcePath, {
                     params,
@@ -83,7 +113,12 @@ export class DataGovClient {
                     statusCode: response.status,
                     responseTimeMs: Date.now() - startedAt,
                     rawRecordCount: parsedResponse.data.records.length,
+                    retryCount: attempt,
                 });
+                mandiCacheMetricsService.recordGovernmentApiCall(Date.now() - startedAt);
+                if (attempt > 0) {
+                    mandiCacheMetricsService.recordRetrySuccess();
+                }
                 return parsedResponse.data;
             }
             catch (error) {
@@ -97,8 +132,11 @@ export class DataGovClient {
                     });
                     throw error;
                 }
-                if (attempt >= MAX_RETRIES || !isRetryableError(error)) {
+                if (attempt >= maxAttempts - 1 || !isRetryableError(error)) {
                     const externalError = toExternalServiceError(error);
+                    if (attempt > 0) {
+                        mandiCacheMetricsService.recordRetryFailure();
+                    }
                     logger.error('Government mandi API failure', {
                         requestId: options.requestId,
                         endpoint: '/api/v1/mandi',
@@ -108,16 +146,24 @@ export class DataGovClient {
                             ? error.response?.status
                             : undefined,
                         responseTimeMs: Date.now() - startedAt,
+                        retryCount: attempt,
                     });
                     throw externalError;
                 }
+                const delayMs = getRetryDelayMs(error, attempt);
+                mandiCacheMetricsService.recordRetryAttempt();
                 logger.warn('Retrying government mandi API request', {
                     requestId: options.requestId,
                     endpoint: '/api/v1/mandi',
                     url: requestUrl,
                     attempt: attempt + 1,
+                    nextAttempt: attempt + 2,
+                    statusCode: axios.isAxiosError(error)
+                        ? error.response?.status
+                        : undefined,
+                    delayMs,
                 });
-                await delay(100 * 2 ** attempt);
+                await delay(delayMs);
             }
         }
         throw new ExternalServiceError('BAD_GATEWAY');

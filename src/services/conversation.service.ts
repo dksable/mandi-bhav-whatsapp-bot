@@ -31,7 +31,7 @@ import {
   type ConversationResult,
   type FormattedConversationResponse,
 } from '../types/conversation.types.js';
-import type { MandiPricesResult } from '../types/mandi.types.js';
+import type { CacheStatus, MandiPricesResult } from '../types/mandi.types.js';
 import {
   MessageIntent,
   type MissingField,
@@ -94,7 +94,7 @@ const toConversationResult = (
   formatted: FormattedConversationResponse,
   options: {
     source: 'data.gov.in' | null;
-    cache: 'HIT' | 'MISS' | null;
+    cache: CacheStatus | null;
     externalApiCalled: boolean;
   },
 ): ConversationResult => ({
@@ -137,7 +137,9 @@ const hasResolvedLocation = (parsedMessage: ParsedMessage): boolean =>
   parsedMessage.district !== null ||
   parsedMessage.state !== null;
 
-const queryStateFor = (parsedMessage: ParsedMessage): ConversationQueryState => {
+const queryStateFor = (
+  parsedMessage: ParsedMessage,
+): ConversationQueryState => {
   if (
     parsedMessage.intent === MessageIntent.GREETING ||
     parsedMessage.intent === MessageIntent.HELP ||
@@ -192,8 +194,7 @@ const withControlledMissingFields = (
   return {
     ...parsedMessage,
     intent:
-      parsedMessage.intent === MessageIntent.UNKNOWN &&
-      missingFields.length > 0
+      parsedMessage.intent === MessageIntent.UNKNOWN && missingFields.length > 0
         ? MessageIntent.MANDI_PRICE
         : parsedMessage.intent,
     missingFields:

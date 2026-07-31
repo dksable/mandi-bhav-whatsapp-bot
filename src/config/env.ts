@@ -18,8 +18,149 @@ const envSchema = z
     MANDI_CACHE_ENABLED: z
       .enum(['true', 'false'])
       .transform((value) => value === 'true'),
+    MANDI_CACHE_PROVIDER: z.enum(['memory']).default('memory'),
     MANDI_CACHE_TTL_SECONDS: z.coerce.number().int().positive(),
     MANDI_CACHE_MAX_ENTRIES: z.coerce.number().int().positive(),
+    MANDI_CACHE_LATEST_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(300),
+    MANDI_CACHE_LATEST_STALE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(900),
+    MANDI_CACHE_COMMODITY_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(600),
+    MANDI_CACHE_COMMODITY_STALE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(1800),
+    MANDI_CACHE_MARKET_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(600),
+    MANDI_CACHE_MARKET_STALE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(1800),
+    MANDI_CACHE_DISTRICT_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(600),
+    MANDI_CACHE_DISTRICT_STALE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(1800),
+    MANDI_CACHE_REFERENCE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(21600),
+    MANDI_CACHE_REFERENCE_STALE_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(86400),
+    MANDI_CACHE_EMPTY_RESULT_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(60),
+    MANDI_CACHE_BACKGROUND_REFRESH_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    MANDI_CACHE_BACKGROUND_REFRESH_INTERVAL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(300),
+    MANDI_CACHE_BACKGROUND_REFRESH_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(2),
+    MANDI_CACHE_BACKGROUND_REFRESH_MAX_KEYS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(20),
+    MANDI_CACHE_REFRESH_FAILURE_COOLDOWN_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(120),
+    MANDI_CACHE_HOT_KEY_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10),
+    MANDI_CACHE_HOT_KEY_WINDOW_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(900),
+    MANDI_CACHE_WARMUP_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MANDI_CACHE_WARMUP_COMMODITIES: z.string().trim().default(''),
+    MANDI_CACHE_WARMUP_MARKETS: z.string().trim().default(''),
+    MANDI_CACHE_WARMUP_LIMIT: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(100)
+      .default(5),
+    DATA_GOV_RETRY_MAX_ATTEMPTS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(10)
+      .default(3),
+    DATA_GOV_RETRY_BASE_DELAY_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(500),
+    DATA_GOV_RETRY_MAX_DELAY_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5000),
+    DATA_GOV_RETRY_JITTER: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    DATA_GOV_CIRCUIT_BREAKER_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    DATA_GOV_CIRCUIT_FAILURE_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(5),
+    DATA_GOV_CIRCUIT_FAILURE_WINDOW_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(60),
+    DATA_GOV_CIRCUIT_OPEN_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30),
     WHATSAPP_API_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -251,8 +392,56 @@ export const env = {
   },
   mandiCache: {
     enabled: parsedEnv.data.MANDI_CACHE_ENABLED,
+    provider: parsedEnv.data.MANDI_CACHE_PROVIDER,
     ttlSeconds: parsedEnv.data.MANDI_CACHE_TTL_SECONDS,
     maxEntries: parsedEnv.data.MANDI_CACHE_MAX_ENTRIES,
+    latestTtlSeconds: parsedEnv.data.MANDI_CACHE_LATEST_TTL_SECONDS,
+    latestStaleTtlSeconds: parsedEnv.data.MANDI_CACHE_LATEST_STALE_TTL_SECONDS,
+    commodityTtlSeconds: parsedEnv.data.MANDI_CACHE_COMMODITY_TTL_SECONDS,
+    commodityStaleTtlSeconds:
+      parsedEnv.data.MANDI_CACHE_COMMODITY_STALE_TTL_SECONDS,
+    marketTtlSeconds: parsedEnv.data.MANDI_CACHE_MARKET_TTL_SECONDS,
+    marketStaleTtlSeconds: parsedEnv.data.MANDI_CACHE_MARKET_STALE_TTL_SECONDS,
+    districtTtlSeconds: parsedEnv.data.MANDI_CACHE_DISTRICT_TTL_SECONDS,
+    districtStaleTtlSeconds:
+      parsedEnv.data.MANDI_CACHE_DISTRICT_STALE_TTL_SECONDS,
+    referenceTtlSeconds: parsedEnv.data.MANDI_CACHE_REFERENCE_TTL_SECONDS,
+    referenceStaleTtlSeconds:
+      parsedEnv.data.MANDI_CACHE_REFERENCE_STALE_TTL_SECONDS,
+    emptyResultTtlSeconds: parsedEnv.data.MANDI_CACHE_EMPTY_RESULT_TTL_SECONDS,
+    backgroundRefreshEnabled:
+      parsedEnv.data.MANDI_CACHE_BACKGROUND_REFRESH_ENABLED,
+    backgroundRefreshIntervalSeconds:
+      parsedEnv.data.MANDI_CACHE_BACKGROUND_REFRESH_INTERVAL_SECONDS,
+    backgroundRefreshConcurrency:
+      parsedEnv.data.MANDI_CACHE_BACKGROUND_REFRESH_CONCURRENCY,
+    backgroundRefreshMaxKeys:
+      parsedEnv.data.MANDI_CACHE_BACKGROUND_REFRESH_MAX_KEYS,
+    refreshFailureCooldownSeconds:
+      parsedEnv.data.MANDI_CACHE_REFRESH_FAILURE_COOLDOWN_SECONDS,
+    hotKeyThreshold: parsedEnv.data.MANDI_CACHE_HOT_KEY_THRESHOLD,
+    hotKeyWindowSeconds: parsedEnv.data.MANDI_CACHE_HOT_KEY_WINDOW_SECONDS,
+    warmupEnabled: parsedEnv.data.MANDI_CACHE_WARMUP_ENABLED,
+    warmupCommodities: parsedEnv.data.MANDI_CACHE_WARMUP_COMMODITIES.split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    warmupMarkets: parsedEnv.data.MANDI_CACHE_WARMUP_MARKETS.split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    warmupLimit: parsedEnv.data.MANDI_CACHE_WARMUP_LIMIT,
+  },
+  dataGovRetry: {
+    maxAttempts: parsedEnv.data.DATA_GOV_RETRY_MAX_ATTEMPTS,
+    baseDelayMs: parsedEnv.data.DATA_GOV_RETRY_BASE_DELAY_MS,
+    maxDelayMs: parsedEnv.data.DATA_GOV_RETRY_MAX_DELAY_MS,
+    jitter: parsedEnv.data.DATA_GOV_RETRY_JITTER,
+  },
+  dataGovCircuitBreaker: {
+    enabled: parsedEnv.data.DATA_GOV_CIRCUIT_BREAKER_ENABLED,
+    failureThreshold: parsedEnv.data.DATA_GOV_CIRCUIT_FAILURE_THRESHOLD,
+    failureWindowSeconds:
+      parsedEnv.data.DATA_GOV_CIRCUIT_FAILURE_WINDOW_SECONDS,
+    openSeconds: parsedEnv.data.DATA_GOV_CIRCUIT_OPEN_SECONDS,
   },
   whatsapp: {
     enabled: parsedEnv.data.WHATSAPP_API_ENABLED,

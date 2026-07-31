@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataGovClient } from '../../src/clients/dataGov.client.js';
 import type { ExternalServiceError } from '../../src/errors/external-service-error.js';
 
@@ -19,6 +19,10 @@ const response = {
 };
 
 describe('DataGovClient', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('builds official data.gov.in resource params', async () => {
     const httpClient = {
       get: vi.fn().mockResolvedValue(response),
@@ -59,6 +63,7 @@ describe('DataGovClient', () => {
   });
 
   it('retries rate-limited requests', async () => {
+    vi.useFakeTimers();
     const httpClient = {
       get: vi
         .fn()
@@ -70,19 +75,48 @@ describe('DataGovClient', () => {
     };
     const client = new DataGovClient(httpClient as TestHttpClient);
 
-    await client.fetchMandiPrices({
+    const request = client.fetchMandiPrices({
       requestId: 'request-1',
       query: { commodity: 'Wheat', limit: 10, offset: 0 },
     });
+    await vi.runOnlyPendingTimersAsync();
+    await request;
 
     expect(httpClient.get).toHaveBeenCalledTimes(2);
   });
 
   it('maps repeated upstream unavailability to ExternalServiceError', async () => {
+    vi.useFakeTimers();
     const httpClient = {
       get: vi.fn().mockRejectedValue({
         isAxiosError: true,
         response: { status: 503 },
+      }),
+    };
+    const client = new DataGovClient(httpClient as TestHttpClient);
+
+    const request = client.fetchMandiPrices({
+      requestId: 'request-1',
+      query: { commodity: 'Wheat', limit: 10, offset: 0 },
+    });
+    const expectation = expect(request).rejects.toMatchObject({
+      category: 'UNAVAILABLE',
+      statusCode: 503,
+    } satisfies Partial<ExternalServiceError>);
+
+    await vi.runOnlyPendingTimersAsync();
+    await vi.runOnlyPendingTimersAsync();
+
+    await expectation;
+
+    expect(httpClient.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not retry non-retryable client errors', async () => {
+    const httpClient = {
+      get: vi.fn().mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 400 },
       }),
     };
     const client = new DataGovClient(httpClient as TestHttpClient);
@@ -93,10 +127,9 @@ describe('DataGovClient', () => {
         query: { commodity: 'Wheat', limit: 10, offset: 0 },
       }),
     ).rejects.toMatchObject({
-      category: 'UNAVAILABLE',
-      statusCode: 503,
+      category: 'BAD_GATEWAY',
     } satisfies Partial<ExternalServiceError>);
 
-    expect(httpClient.get).toHaveBeenCalledTimes(3);
+    expect(httpClient.get).toHaveBeenCalledTimes(1);
   });
 });

@@ -15,6 +15,9 @@ WhatsApp conversations.
 Sprint 8 adds deterministic Smart Search so noisy Hindi, Hinglish, English,
 typo, and voice-transcription values resolve to canonical commodity and location
 entities before mandi lookup.
+Sprint 9 adds a faster Government Mandi API layer with in-memory caching,
+stale-while-revalidate, request deduplication, retry, circuit breaker protection,
+background refresh, safe metrics, and Render deployment guidance.
 
 The project currently has no frontend, database, authentication, AI, paid BSP, or
 paid services.
@@ -73,8 +76,40 @@ DATA_GOV_DEFAULT_LIMIT=10
 DATA_GOV_TIMEOUT_MS=15000
 
 MANDI_CACHE_ENABLED=true
+MANDI_CACHE_PROVIDER=memory
 MANDI_CACHE_TTL_SECONDS=300
-MANDI_CACHE_MAX_ENTRIES=100
+MANDI_CACHE_MAX_ENTRIES=10000
+MANDI_CACHE_LATEST_TTL_SECONDS=300
+MANDI_CACHE_LATEST_STALE_TTL_SECONDS=900
+MANDI_CACHE_COMMODITY_TTL_SECONDS=600
+MANDI_CACHE_COMMODITY_STALE_TTL_SECONDS=1800
+MANDI_CACHE_MARKET_TTL_SECONDS=600
+MANDI_CACHE_MARKET_STALE_TTL_SECONDS=1800
+MANDI_CACHE_DISTRICT_TTL_SECONDS=600
+MANDI_CACHE_DISTRICT_STALE_TTL_SECONDS=1800
+MANDI_CACHE_REFERENCE_TTL_SECONDS=21600
+MANDI_CACHE_REFERENCE_STALE_TTL_SECONDS=86400
+MANDI_CACHE_EMPTY_RESULT_TTL_SECONDS=60
+MANDI_CACHE_BACKGROUND_REFRESH_ENABLED=true
+MANDI_CACHE_BACKGROUND_REFRESH_INTERVAL_SECONDS=300
+MANDI_CACHE_BACKGROUND_REFRESH_CONCURRENCY=2
+MANDI_CACHE_BACKGROUND_REFRESH_MAX_KEYS=20
+MANDI_CACHE_REFRESH_FAILURE_COOLDOWN_SECONDS=120
+MANDI_CACHE_HOT_KEY_THRESHOLD=10
+MANDI_CACHE_HOT_KEY_WINDOW_SECONDS=900
+MANDI_CACHE_WARMUP_ENABLED=false
+MANDI_CACHE_WARMUP_COMMODITIES=
+MANDI_CACHE_WARMUP_MARKETS=
+MANDI_CACHE_WARMUP_LIMIT=5
+
+DATA_GOV_RETRY_MAX_ATTEMPTS=3
+DATA_GOV_RETRY_BASE_DELAY_MS=500
+DATA_GOV_RETRY_MAX_DELAY_MS=5000
+DATA_GOV_RETRY_JITTER=true
+DATA_GOV_CIRCUIT_BREAKER_ENABLED=true
+DATA_GOV_CIRCUIT_FAILURE_THRESHOLD=5
+DATA_GOV_CIRCUIT_FAILURE_WINDOW_SECONDS=60
+DATA_GOV_CIRCUIT_OPEN_SECONDS=30
 
 WHATSAPP_API_ENABLED=false
 WHATSAPP_GRAPH_API_VERSION=v20.0
@@ -147,6 +182,44 @@ phone numbers.
 2. Use the official mandi price dataset resource ID in `DATA_GOV_RESOURCE_ID`.
 3. Keep `DATA_GOV_BASE_URL` as `https://api.data.gov.in` unless the
    official platform changes its API base URL.
+
+## Faster Mandi API Layer
+
+The Government Mandi API integration uses a replaceable async cache provider.
+The current implementation is in-memory only: no Redis, database, paid cache, or
+frontend is added.
+
+Cache behavior:
+
+- Fresh cache hits avoid data.gov.in calls.
+- Stale cache hits return immediately with `cache: "STALE"` and refresh in the
+  background.
+- Concurrent identical misses share one upstream request.
+- Empty results are cached briefly for 60 seconds.
+- Retry handles timeouts, network failures, `429`, and transient 5xx responses.
+- A lightweight circuit breaker stops repeated failing calls and serves stale
+  cache when available.
+
+Useful development commands:
+
+```bash
+npm run cache:stats
+npm run cache:clear -- mandi
+npm run mandi:cache:perf
+```
+
+See `docs/mandi-cache-architecture.md` and `docs/mandi-cache-testing.md` for the
+full architecture and testing guide.
+
+Render notes:
+
+- Set Build Command to `npm ci && npm run build`.
+- Set Start Command to `npm start`.
+- Use Node `22.x`.
+- Add the data.gov.in and WhatsApp environment variables in Render.
+- In-memory cache resets on deploy, restart, and free-tier cold start.
+- Multiple Render instances do not share cache; Redis can be added later by
+  implementing the cache provider interface.
 
 ## Running Locally
 

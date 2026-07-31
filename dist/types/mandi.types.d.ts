@@ -30,7 +30,7 @@ export type MandiPrice = {
     unit: 'INR_PER_QUINTAL';
     source: 'DATA_GOV_IN';
 };
-export type CacheStatus = 'HIT' | 'MISS';
+export type CacheStatus = 'HIT' | 'MISS' | 'STALE' | 'BYPASS';
 export type MandiPricesResult = {
     query: MandiSearchFilters;
     count: number;

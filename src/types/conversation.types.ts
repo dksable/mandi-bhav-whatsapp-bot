@@ -1,4 +1,4 @@
-import type { MandiPrice } from './mandi.types.js';
+import type { CacheStatus, MandiPrice } from './mandi.types.js';
 import type {
   MessageIntent,
   MessageLanguage,
@@ -35,7 +35,7 @@ export type FormattedConversationResponse = {
 
 export type ConversationResult = FormattedConversationResponse & {
   source: 'data.gov.in' | null;
-  cache: 'HIT' | 'MISS' | null;
+  cache: CacheStatus | null;
   generatedAt: string;
   externalApiCalled: boolean;
 };

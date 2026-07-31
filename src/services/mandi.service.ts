@@ -1,8 +1,7 @@
-import { env } from '../config/env.js';
 import { DATA_SOURCE } from '../config/constants.js';
-import { MemoryCache } from '../cache/memoryCache.js';
 import { DataGovClient } from '../clients/dataGov.client.js';
 import { mapDataGovRecordToMandiPrice } from '../mappers/mandi.mapper.js';
+import { mandiCacheService } from './mandi-cache.service.js';
 import type {
   MandiPrice,
   MandiPricesResult,
@@ -20,11 +19,6 @@ type DataGovPriceClient = {
   }>;
 };
 
-const mandiCache = new MemoryCache<MandiPricesResult>(
-  env.mandiCache.ttlSeconds * 1000,
-  env.mandiCache.maxEntries,
-);
-
 const normalizeSearchQuery = (query: MandiQuery): MandiQuery => ({
   ...(query.commodity ? { commodity: query.commodity.trim() } : {}),
   ...(query.market ? { market: query.market.trim() } : {}),
@@ -35,18 +29,6 @@ const normalizeSearchQuery = (query: MandiQuery): MandiQuery => ({
   limit: query.limit,
   offset: query.offset,
 });
-
-const normalizeQueryForCache = (query: MandiQuery): string =>
-  JSON.stringify({
-    commodity: query.commodity?.toLocaleLowerCase('en-IN') ?? null,
-    market: query.market?.toLocaleLowerCase('en-IN') ?? null,
-    state: query.state?.toLocaleLowerCase('en-IN') ?? null,
-    district: query.district?.toLocaleLowerCase('en-IN') ?? null,
-    variety: query.variety?.toLocaleLowerCase('en-IN') ?? null,
-    grade: query.grade?.toLocaleLowerCase('en-IN') ?? null,
-    limit: query.limit,
-    offset: query.offset,
-  });
 
 const parseArrivalDate = (value: string): number | null => {
   const trimmed = value.trim();
@@ -138,33 +120,16 @@ export class MandiService {
     options: ServiceOptions,
   ): Promise<MandiPricesResult> {
     const normalizedQuery = normalizeSearchQuery(query);
-    const cacheKey = normalizeQueryForCache(normalizedQuery);
 
-    if (env.mandiCache.enabled) {
-      const cachedResult = mandiCache.get(cacheKey);
+    return mandiCacheService.getOrFetch(normalizedQuery, options, async () =>
+      this.fetchAndNormalizeMandiPrices(normalizedQuery, options),
+    );
+  }
 
-      if (cachedResult) {
-        logger.info('Mandi price cache hit', {
-          requestId: options.requestId,
-          endpoint: '/api/v1/mandi-prices',
-          filters: normalizedQuery,
-          cache: 'HIT',
-        });
-
-        return {
-          ...cachedResult,
-          cache: 'HIT',
-        };
-      }
-    }
-
-    logger.info('Mandi price cache miss', {
-      requestId: options.requestId,
-      endpoint: '/api/v1/mandi-prices',
-      filters: normalizedQuery,
-      cache: 'MISS',
-    });
-
+  private async fetchAndNormalizeMandiPrices(
+    normalizedQuery: MandiQuery,
+    options: ServiceOptions,
+  ): Promise<MandiPricesResult> {
     const rawResponse = await this.dataGovClient.fetchMandiPrices({
       requestId: options.requestId,
       query: normalizedQuery,
@@ -213,14 +178,10 @@ export class MandiService {
       cache: 'MISS',
     });
 
-    if (env.mandiCache.enabled) {
-      mandiCache.set(cacheKey, result);
-    }
-
     return result;
   }
 }
 
 export const clearMandiPriceCache = (): void => {
-  mandiCache.clear();
+  void mandiCacheService.invalidateAllMandiCache();
 };

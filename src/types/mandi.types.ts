@@ -33,7 +33,7 @@ export type MandiPrice = {
   source: 'DATA_GOV_IN';
 };
 
-export type CacheStatus = 'HIT' | 'MISS';
+export type CacheStatus = 'HIT' | 'MISS' | 'STALE' | 'BYPASS';
 
 export type MandiPricesResult = {
   query: MandiSearchFilters;

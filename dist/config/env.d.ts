@@ -12,8 +12,43 @@ export declare const env: {
     };
     readonly mandiCache: {
         readonly enabled: boolean;
+        readonly provider: "memory";
         readonly ttlSeconds: number;
         readonly maxEntries: number;
+        readonly latestTtlSeconds: number;
+        readonly latestStaleTtlSeconds: number;
+        readonly commodityTtlSeconds: number;
+        readonly commodityStaleTtlSeconds: number;
+        readonly marketTtlSeconds: number;
+        readonly marketStaleTtlSeconds: number;
+        readonly districtTtlSeconds: number;
+        readonly districtStaleTtlSeconds: number;
+        readonly referenceTtlSeconds: number;
+        readonly referenceStaleTtlSeconds: number;
+        readonly emptyResultTtlSeconds: number;
+        readonly backgroundRefreshEnabled: boolean;
+        readonly backgroundRefreshIntervalSeconds: number;
+        readonly backgroundRefreshConcurrency: number;
+        readonly backgroundRefreshMaxKeys: number;
+        readonly refreshFailureCooldownSeconds: number;
+        readonly hotKeyThreshold: number;
+        readonly hotKeyWindowSeconds: number;
+        readonly warmupEnabled: boolean;
+        readonly warmupCommodities: string[];
+        readonly warmupMarkets: string[];
+        readonly warmupLimit: number;
+    };
+    readonly dataGovRetry: {
+        readonly maxAttempts: number;
+        readonly baseDelayMs: number;
+        readonly maxDelayMs: number;
+        readonly jitter: boolean;
+    };
+    readonly dataGovCircuitBreaker: {
+        readonly enabled: boolean;
+        readonly failureThreshold: number;
+        readonly failureWindowSeconds: number;
+        readonly openSeconds: number;
     };
     readonly whatsapp: {
         readonly enabled: boolean;
