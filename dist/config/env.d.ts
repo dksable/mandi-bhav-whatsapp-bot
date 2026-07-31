@@ -2,6 +2,7 @@ export declare const env: {
     readonly nodeEnv: "development" | "production" | "test";
     readonly port: number;
     readonly appName: string;
+    readonly appTimezone: string;
     readonly isProduction: boolean;
     readonly dataGov: {
         readonly apiKey: string;
@@ -66,6 +67,14 @@ export declare const env: {
         readonly dedupTtlSeconds: number;
         readonly dedupMaxEntries: number;
         readonly debugLogging: boolean;
+        readonly betterReplyUiEnabled: boolean;
+        readonly replyMaxResults: number;
+        readonly replyMaxCharacters: number;
+        readonly replyShowSource: boolean;
+        readonly replyShowVariety: boolean;
+        readonly replyShowGrade: boolean;
+        readonly replyShowFreshnessNote: boolean;
+        readonly replyDefaultUnit: "quintal";
         readonly configured: boolean;
     };
     readonly voice: {

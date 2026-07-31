@@ -18,6 +18,8 @@ entities before mandi lookup.
 Sprint 9 adds a faster Government Mandi API layer with in-memory caching,
 stale-while-revalidate, request deduplication, retry, circuit breaker protection,
 background refresh, safe metrics, and Render deployment guidance.
+Sprint 10 adds a Better WhatsApp Reply UI presentation layer for concise,
+farmer-friendly Hindi, Hinglish, and English mandi-price messages.
 
 The project currently has no frontend, database, authentication, AI, paid BSP, or
 paid services.
@@ -126,6 +128,14 @@ WHATSAPP_REPLY_CONTEXT_ENABLED=true
 WHATSAPP_DEDUP_TTL_SECONDS=600
 WHATSAPP_DEDUP_MAX_ENTRIES=1000
 WHATSAPP_DEBUG_LOGGING=false
+WHATSAPP_BETTER_REPLY_UI_ENABLED=true
+WHATSAPP_REPLY_MAX_RESULTS=3
+WHATSAPP_REPLY_MAX_CHARACTERS=3500
+WHATSAPP_REPLY_SHOW_SOURCE=true
+WHATSAPP_REPLY_SHOW_VARIETY=true
+WHATSAPP_REPLY_SHOW_GRADE=false
+WHATSAPP_REPLY_SHOW_FRESHNESS_NOTE=true
+WHATSAPP_REPLY_DEFAULT_UNIT=quintal
 
 VOICE_NOTES_ENABLED=false
 WHISPER_PROVIDER=whisper_cpp
@@ -210,6 +220,54 @@ npm run mandi:cache:perf
 
 See `docs/mandi-cache-architecture.md` and `docs/mandi-cache-testing.md` for the
 full architecture and testing guide.
+
+## Better WhatsApp Reply UI
+
+WhatsApp mandi-price replies use a dedicated presentation layer when
+`WHATSAPP_BETTER_REPLY_UI_ENABLED=true`.
+
+Example:
+
+```text
+🌾 *Gehu ka Mandi Bhav*
+
+📍 *Indore Mandi*
+Indore, Madhya Pradesh
+
+💰 *Modal Price*
+₹2,480 / per quintal
+
+📊 *Price Range*
+₹2,400 – ₹2,550 / per quintal
+
+📅 *Data Date*
+30 Jul 2026
+
+🇮🇳 Source: Government of India — data.gov.in
+```
+
+Supported languages: Hindi, Hinglish, English.
+
+Configurable display fields:
+
+- `WHATSAPP_REPLY_SHOW_SOURCE`
+- `WHATSAPP_REPLY_SHOW_VARIETY`
+- `WHATSAPP_REPLY_SHOW_GRADE`
+- `WHATSAPP_REPLY_SHOW_FRESHNESS_NOTE`
+- `WHATSAPP_REPLY_MAX_RESULTS`
+- `WHATSAPP_REPLY_MAX_CHARACTERS`
+
+Preview locally:
+
+```bash
+npm run reply-ui:test -- single-hi
+npm run reply-ui:test -- single-hinglish
+npm run reply-ui:test -- single-en
+npm run reply-ui:test -- multiple
+```
+
+See `docs/whatsapp-reply-ui-architecture.md` and
+`docs/whatsapp-reply-ui-testing.md`.
 
 Render notes:
 

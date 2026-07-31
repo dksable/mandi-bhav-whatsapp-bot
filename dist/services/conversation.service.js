@@ -39,6 +39,7 @@ const logConversation = (parsedMessage, result, options, metadata) => {
         locationResolved: metadata.locationResolved,
         clarificationSent: metadata.clarificationSent,
         queryState: metadata.queryState,
+        formatterSelected: metadata.formatterSelected,
     });
 };
 const hasResolvedLocation = (parsedMessage) => parsedMessage.market !== null ||
@@ -202,6 +203,7 @@ export class ConversationService {
                 parsedMessage: controlledParsedMessage,
                 prices: mandiResult.prices,
                 requestedLimit: limit,
+                cacheStatus: mandiResult.cache,
             });
             const result = toConversationResult(formatted, {
                 source: DATA_SOURCE.dataGovIn,
@@ -508,6 +510,7 @@ export class ConversationService {
             parsedMessage,
             prices: mandiResult.prices,
             requestedLimit: limit,
+            cacheStatus: mandiResult.cache,
         });
         if (options.contextKey) {
             this.clearPendingAfterSearch(options.contextKey);

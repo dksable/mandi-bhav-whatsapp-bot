@@ -77,6 +77,7 @@ type ConversationMetadata = {
   locationResolved?: boolean | undefined;
   clarificationSent?: boolean | undefined;
   queryState?: ConversationQueryState | undefined;
+  formatterSelected?: 'BETTER_REPLY_UI' | 'LEGACY' | undefined;
 };
 
 type ContextFlowMetadata = {
@@ -129,6 +130,7 @@ const logConversation = (
     locationResolved: metadata.locationResolved,
     clarificationSent: metadata.clarificationSent,
     queryState: metadata.queryState,
+    formatterSelected: metadata.formatterSelected,
   });
 };
 
@@ -359,6 +361,7 @@ export class ConversationService {
         parsedMessage: controlledParsedMessage,
         prices: mandiResult.prices,
         requestedLimit: limit,
+        cacheStatus: mandiResult.cache,
       });
       const result = toConversationResult(formatted, {
         source: DATA_SOURCE.dataGovIn,
@@ -772,6 +775,7 @@ export class ConversationService {
       parsedMessage,
       prices: mandiResult.prices,
       requestedLimit: limit,
+      cacheStatus: mandiResult.cache,
     });
 
     if (options.contextKey) {

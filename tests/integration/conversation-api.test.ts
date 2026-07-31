@@ -82,6 +82,7 @@ describe('conversation API', () => {
 
     expect(body.data.language).toBe('HINDI');
     expect(body.data.replyText).toContain('गेहूं का मंडी भाव');
+    expect(body.data.replyText).toContain('मुख्य भाव');
   });
 
   it('handles valid Hinglish request', async () => {
@@ -98,6 +99,7 @@ describe('conversation API', () => {
 
     expect(body.data.status).toBe('DATA_FOUND');
     expect(body.data.replyText).toContain('Gehu ka Mandi Bhav');
+    expect(body.data.replyText).toContain('Modal Price');
   });
 
   it('handles valid English request', async () => {
@@ -163,7 +165,7 @@ describe('conversation API', () => {
     const body = responseSchema.parse(parseBody(response.text));
 
     expect(body.data.status).toBe('NO_DATA');
-    expect(body.data.replyText).toContain('No mandi price data');
+    expect(body.data.replyText).toContain('No mandi-price record');
   });
 
   it('handles multiple results', async () => {
@@ -184,7 +186,7 @@ describe('conversation API', () => {
     const body = responseSchema.parse(parseBody(response.text));
 
     expect(body.data.status).toBe('MULTIPLE_RESULTS');
-    expect(body.data.replyText).toContain('1. *Indore*');
+    expect(body.data.replyText).toContain('*1. Indore Mandi*');
   });
 
   it('rejects invalid request body', async () => {

@@ -26,6 +26,8 @@
     "cache:clear": "tsx src/scripts/cache-tools.ts clear",
     "cache:stats": "tsx src/scripts/cache-tools.ts stats",
     "mandi:cache:perf": "tsx scripts/test-mandi-cache-performance.ts",
+    "reply-ui:test": "tsx scripts/test-whatsapp-reply-ui.ts",
+    "reply-ui:preview": "tsx scripts/test-whatsapp-reply-ui.ts",
     "voice:check": "tsx scripts/voice-check.ts",
     "voice:transcribe": "tsx scripts/transcribe-audio.ts",
     "whatsapp:test-send": "tsx scripts/send-whatsapp-test.ts"

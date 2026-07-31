@@ -188,14 +188,17 @@ describe('WhatsAppEventService', () => {
       { processVoiceMessage: vi.fn() },
     );
 
-    await service.processEvent(textPayload('Indore mandi', 'wamid.incomplete'), {
-      requestId: 'request-1',
-    });
+    await service.processEvent(
+      textPayload('Indore mandi', 'wamid.incomplete'),
+      {
+        requestId: 'request-1',
+      },
+    );
 
     const firstCall = whatsappMessageService.sendTextReply.mock
       .calls[0]?.[0] as SendTextReplyInput | undefined;
 
-    expect(firstCall?.replyText).toContain('Kaunsi fasal');
+    expect(firstCall?.replyText).toContain('Kis fasal');
     expect(firstCall?.replyText).not.toContain('problem aa rahi hai');
   });
 

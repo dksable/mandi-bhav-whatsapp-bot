@@ -89,7 +89,7 @@ describe('ConversationService', () => {
     });
 
     expect(result.status).toBe(ConversationStatus.MULTIPLE_RESULTS);
-    expect(result.replyText).toContain('1. *Indore*');
+    expect(result.replyText).toContain('*1. Indore Mandi*');
   });
 
   it('uses no-data format', async () => {
@@ -132,7 +132,7 @@ describe('ConversationService', () => {
     });
 
     expect(result.status).toBe(ConversationStatus.EXTERNAL_SERVICE_ERROR);
-    expect(result.replyText).toContain('currently unavailable');
+    expect(result.replyText).toContain('temporarily unavailable');
   });
 
   it('completes commodity-first flow when user replies with location', async () => {
@@ -180,7 +180,7 @@ describe('ConversationService', () => {
     });
 
     expect(first.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
-    expect(first.replyText).toContain('Kaunsi fasal');
+    expect(first.replyText).toContain('Kis fasal');
     expect(contextStore.get('context-1')).toMatchObject({
       expectedField: 'COMMODITY',
       market: 'Indore',
@@ -258,7 +258,7 @@ describe('ConversationService', () => {
 
     expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
     expect(result.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
-    expect(result.replyText).toContain('Kaunsi fasal');
+    expect(result.replyText).toContain('Kis fasal');
   });
 
   it('reset clears pending context before the next turn', async () => {
@@ -284,7 +284,7 @@ describe('ConversationService', () => {
     expect(reset.status).toBe(ConversationStatus.GUIDANCE);
     expect(serviceMock.getMandiPrices).not.toHaveBeenCalled();
     expect(next.status).toBe(ConversationStatus.NEEDS_CLARIFICATION);
-    expect(next.replyText).toContain('Kaunsi fasal');
+    expect(next.replyText).toContain('Kis fasal');
   });
 
   it('current explicit values override stored pending context', async () => {

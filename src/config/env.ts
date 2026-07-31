@@ -10,6 +10,7 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'production', 'test']),
     PORT: z.coerce.number().int().positive().max(65535),
     APP_NAME: z.string().trim().min(1),
+    APP_TIMEZONE: z.string().trim().min(1).default('Asia/Kolkata'),
     DATA_GOV_API_KEY: z.string().trim().min(1),
     DATA_GOV_RESOURCE_ID: z.string().trim().min(1),
     DATA_GOV_BASE_URL: z.string().trim().url(),
@@ -196,6 +197,39 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    WHATSAPP_BETTER_REPLY_UI_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    WHATSAPP_REPLY_MAX_RESULTS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(10)
+      .default(3),
+    WHATSAPP_REPLY_MAX_CHARACTERS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(4096)
+      .default(3500),
+    WHATSAPP_REPLY_SHOW_SOURCE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    WHATSAPP_REPLY_SHOW_VARIETY: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    WHATSAPP_REPLY_SHOW_GRADE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    WHATSAPP_REPLY_SHOW_FRESHNESS_NOTE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    WHATSAPP_REPLY_DEFAULT_UNIT: z.enum(['quintal']).default('quintal'),
     VOICE_NOTES_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -382,6 +416,7 @@ export const env = {
   nodeEnv: parsedEnv.data.NODE_ENV,
   port: parsedEnv.data.PORT,
   appName: parsedEnv.data.APP_NAME,
+  appTimezone: parsedEnv.data.APP_TIMEZONE,
   isProduction: parsedEnv.data.NODE_ENV === 'production',
   dataGov: {
     apiKey: parsedEnv.data.DATA_GOV_API_KEY,
@@ -461,6 +496,14 @@ export const env = {
     dedupTtlSeconds: parsedEnv.data.WHATSAPP_DEDUP_TTL_SECONDS,
     dedupMaxEntries: parsedEnv.data.WHATSAPP_DEDUP_MAX_ENTRIES,
     debugLogging: parsedEnv.data.WHATSAPP_DEBUG_LOGGING,
+    betterReplyUiEnabled: parsedEnv.data.WHATSAPP_BETTER_REPLY_UI_ENABLED,
+    replyMaxResults: parsedEnv.data.WHATSAPP_REPLY_MAX_RESULTS,
+    replyMaxCharacters: parsedEnv.data.WHATSAPP_REPLY_MAX_CHARACTERS,
+    replyShowSource: parsedEnv.data.WHATSAPP_REPLY_SHOW_SOURCE,
+    replyShowVariety: parsedEnv.data.WHATSAPP_REPLY_SHOW_VARIETY,
+    replyShowGrade: parsedEnv.data.WHATSAPP_REPLY_SHOW_GRADE,
+    replyShowFreshnessNote: parsedEnv.data.WHATSAPP_REPLY_SHOW_FRESHNESS_NOTE,
+    replyDefaultUnit: parsedEnv.data.WHATSAPP_REPLY_DEFAULT_UNIT,
     configured:
       parsedEnv.data.WHATSAPP_API_ENABLED &&
       Boolean(parsedEnv.data.WHATSAPP_GRAPH_API_VERSION) &&
