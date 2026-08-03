@@ -14,8 +14,10 @@ export declare class MandiCacheService {
     private readonly cacheProvider;
     private readonly inFlightRequests;
     private readonly hotKeys;
+    private readonly latestSuccessfulResults;
     private readonly activeRefreshes;
     private readonly refreshFailureCooldowns;
+    private readonly fallbackRefreshCooldowns;
     private refreshTimer;
     constructor(cacheProvider?: AsyncCacheProvider);
     getOrFetch(query: MandiQuery, options: ServiceOptions, factory: FetchFactory): Promise<MandiPricesResult>;
@@ -28,8 +30,11 @@ export declare class MandiCacheService {
     stopScheduler(): void;
     private getOrCreateInFlightRequest;
     private writeResult;
+    private rememberLatestSuccessfulResult;
+    private findLatestSuccessfulFallback;
     private registerHotKey;
     private refreshInBackground;
+    private refreshFallbackInBackground;
     private refreshKey;
     private startScheduler;
     private refreshHotKeys;

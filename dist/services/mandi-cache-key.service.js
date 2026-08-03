@@ -9,7 +9,7 @@ const normalizeToken = (value) => {
     const normalized = searchTextNormalizer.normalize(value);
     return normalized.length > 0 ? normalized : null;
 };
-const canonicalCommodity = (value) => {
+export const canonicalMandiCommodity = (value) => {
     const normalized = normalizeToken(value);
     if (!normalized) {
         return null;
@@ -24,7 +24,7 @@ const canonicalCommodity = (value) => {
     ].some((alias) => searchTextNormalizer.normalize(alias) === normalized));
     return searchTextNormalizer.normalize(match?.governmentApiValue ?? value ?? '');
 };
-const canonicalLocation = (value, type) => {
+export const canonicalMandiLocation = (value, type) => {
     const normalized = normalizeToken(value);
     if (!normalized) {
         return null;
@@ -60,10 +60,10 @@ export const buildMandiCacheKey = (input) => {
     const parts = {
         api: API_VERSION,
         type: category,
-        commodity: canonicalCommodity(input.commodity),
-        market: canonicalLocation(input.market, 'MARKET'),
-        district: canonicalLocation(input.district, 'DISTRICT'),
-        state: canonicalLocation(input.state, 'STATE'),
+        commodity: canonicalMandiCommodity(input.commodity),
+        market: canonicalMandiLocation(input.market, 'MARKET'),
+        district: canonicalMandiLocation(input.district, 'DISTRICT'),
+        state: canonicalMandiLocation(input.state, 'STATE'),
         variety: normalizeToken(input.variety),
         grade: normalizeToken(input.grade),
         limit: input.limit,
@@ -123,23 +123,41 @@ const getOrderedFields = (category) => {
 };
 export const buildMandiCachePrefix = (category, filters = {}) => {
     if (category === 'commodity' && filters.commodity) {
-        return `mandi:commodity:api=${API_VERSION}|type=commodity|commodity=${canonicalCommodity(filters.commodity)}`;
+        return `mandi:commodity:api=${API_VERSION}|type=commodity|commodity=${canonicalMandiCommodity(filters.commodity)}`;
     }
     if (category === 'market' && filters.market) {
-        return `mandi:market:api=${API_VERSION}|type=market|market=${canonicalLocation(filters.market, 'MARKET')}`;
+        return `mandi:market:api=${API_VERSION}|type=market|market=${canonicalMandiLocation(filters.market, 'MARKET')}`;
     }
     if (category === 'district' && filters.district) {
-        return `mandi:district:api=${API_VERSION}|type=district|district=${canonicalLocation(filters.district, 'DISTRICT')}`;
+        return `mandi:district:api=${API_VERSION}|type=district|district=${canonicalMandiLocation(filters.district, 'DISTRICT')}`;
     }
     return `mandi:${category}:`;
 };
 export const describeMandiCacheKey = (query) => ({
     category: getMandiCacheCategory(query),
-    commodity: canonicalCommodity(query.commodity),
-    market: canonicalLocation(query.market, 'MARKET'),
-    district: canonicalLocation(query.district, 'DISTRICT'),
-    state: canonicalLocation(query.state, 'STATE'),
+    commodity: canonicalMandiCommodity(query.commodity),
+    market: canonicalMandiLocation(query.market, 'MARKET'),
+    district: canonicalMandiLocation(query.district, 'DISTRICT'),
+    state: canonicalMandiLocation(query.state, 'STATE'),
     limit: query.limit,
     offset: query.offset,
 });
+export const buildMandiFallbackIndexKey = (level, query) => {
+    const commodity = canonicalMandiCommodity(query.commodity);
+    const market = canonicalMandiLocation(query.market, 'MARKET');
+    const district = canonicalMandiLocation(query.district, 'DISTRICT');
+    const state = canonicalMandiLocation(query.state, 'STATE');
+    const variety = normalizeToken(query.variety);
+    const grade = normalizeToken(query.grade);
+    return [
+        'mandi-fallback',
+        level,
+        `commodity=${commodity ?? '-'}`,
+        `market=${level === 'exact' ? (market ?? '-') : '-'}`,
+        `district=${level !== 'state' ? (district ?? '-') : '-'}`,
+        `state=${state ?? '-'}`,
+        `variety=${variety ?? '-'}`,
+        `grade=${grade ?? '-'}`,
+    ].join('|');
+};
 //# sourceMappingURL=mandi-cache-key.service.js.map

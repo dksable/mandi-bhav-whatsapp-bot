@@ -12,6 +12,18 @@ export const hindiPresentationTemplates = {
   oldDataNote: 'ℹ️ यह नवीनतम उपलब्ध रिकॉर्ड है। डेटा की तारीख ऊपर दी गई है।',
   staleCacheNote:
     'ℹ️ यह हाल ही का उपलब्ध रिकॉर्ड है। डेटा की तारीख ऊपर दी गई है।',
+  latestAvailableFallbackNote:
+    'ℹ️ आज का नया रिकॉर्ड अभी उपलब्ध नहीं है।\nयह नवीनतम उपलब्ध मंडी रिकॉर्ड है।',
+  oldFallbackNote:
+    '⚠️ यह रिकॉर्ड कुछ दिन पुराना है। डेटा की तारीख ऊपर दी गई है।',
+  veryOldFallbackNote:
+    '⚠️ यह रिकॉर्ड काफी पुराना हो सकता है। इसे मौजूदा भाव न मानें। कृपया थोड़ी देर बाद दोबारा प्रयास करें।',
+  districtFallbackNote:
+    'ℹ️ अनुरोधित मंडी का exact cached record नहीं मिला। उसी जिले का नवीनतम उपलब्ध रिकॉर्ड दिखाया गया है।',
+  stateFallbackNote:
+    'ℹ️ अनुरोधित मंडी/जिले का exact cached record नहीं मिला। उसी राज्य का नवीनतम उपलब्ध रिकॉर्ड दिखाया गया है।',
+  publishUpdateNote:
+    'नया डेटा मंडी से प्रकाशित होने के बाद अपने आप अपडेट हो जाएगा।',
   moreRecords: (count: number): string => `ℹ️ ${count} और रिकॉर्ड उपलब्ध हैं।`,
   exactMarketSuggestion: 'सटीक मंडी का नाम भेजें।',
   noDataTitle: '🔎 *कोई मंडी भाव रिकॉर्ड नहीं मिला*',

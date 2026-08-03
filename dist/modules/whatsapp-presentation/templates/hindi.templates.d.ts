@@ -11,6 +11,12 @@ export declare const hindiPresentationTemplates: {
     readonly unit: "प्रति क्विंटल";
     readonly oldDataNote: "ℹ️ यह नवीनतम उपलब्ध रिकॉर्ड है। डेटा की तारीख ऊपर दी गई है।";
     readonly staleCacheNote: "ℹ️ यह हाल ही का उपलब्ध रिकॉर्ड है। डेटा की तारीख ऊपर दी गई है।";
+    readonly latestAvailableFallbackNote: "ℹ️ आज का नया रिकॉर्ड अभी उपलब्ध नहीं है।\nयह नवीनतम उपलब्ध मंडी रिकॉर्ड है।";
+    readonly oldFallbackNote: "⚠️ यह रिकॉर्ड कुछ दिन पुराना है। डेटा की तारीख ऊपर दी गई है।";
+    readonly veryOldFallbackNote: "⚠️ यह रिकॉर्ड काफी पुराना हो सकता है। इसे मौजूदा भाव न मानें। कृपया थोड़ी देर बाद दोबारा प्रयास करें।";
+    readonly districtFallbackNote: "ℹ️ अनुरोधित मंडी का exact cached record नहीं मिला। उसी जिले का नवीनतम उपलब्ध रिकॉर्ड दिखाया गया है।";
+    readonly stateFallbackNote: "ℹ️ अनुरोधित मंडी/जिले का exact cached record नहीं मिला। उसी राज्य का नवीनतम उपलब्ध रिकॉर्ड दिखाया गया है।";
+    readonly publishUpdateNote: "नया डेटा मंडी से प्रकाशित होने के बाद अपने आप अपडेट हो जाएगा।";
     readonly moreRecords: (count: number) => string;
     readonly exactMarketSuggestion: "सटीक मंडी का नाम भेजें।";
     readonly noDataTitle: "🔎 *कोई मंडी भाव रिकॉर्ड नहीं मिला*";

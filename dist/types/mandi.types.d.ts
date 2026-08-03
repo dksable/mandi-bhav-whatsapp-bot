@@ -30,7 +30,19 @@ export type MandiPrice = {
     unit: 'INR_PER_QUINTAL';
     source: 'DATA_GOV_IN';
 };
-export type CacheStatus = 'HIT' | 'MISS' | 'STALE' | 'BYPASS';
+export type CacheStatus = 'HIT' | 'MISS' | 'STALE' | 'BYPASS' | 'FALLBACK';
+export type MandiDataStatus = 'FRESH' | 'CACHED_FALLBACK' | 'EMPTY_FALLBACK';
+export type MandiFreshness = 'TODAY' | 'LATEST_AVAILABLE' | 'OLD' | 'VERY_OLD' | 'UNKNOWN';
+export type MandiFallbackReason = 'API_TIMEOUT' | 'API_UNAVAILABLE' | 'EMPTY_RESULT' | null;
+export type MandiFallbackLevel = 'EXACT' | 'DISTRICT' | 'STATE' | null;
+export type MandiDataMetadata = {
+    dataStatus: MandiDataStatus;
+    freshness: MandiFreshness;
+    dataDate: string | null;
+    fallbackReason: MandiFallbackReason;
+    fallbackLevel: MandiFallbackLevel;
+    fallbackAgeDays: number | null;
+};
 export type MandiPricesResult = {
     query: MandiSearchFilters;
     count: number;
@@ -39,6 +51,7 @@ export type MandiPricesResult = {
     offset: number;
     cache: CacheStatus;
     fetchedAt: string;
+    data: MandiDataMetadata;
 };
 export type GovernmentMandiPrice = {
     commodity: string;
@@ -62,4 +75,5 @@ export type GovernmentMandiPricesResult = {
     offset: number;
     cache: CacheStatus;
     fetchedAt: string;
+    data: MandiDataMetadata;
 };

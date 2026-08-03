@@ -39,6 +39,16 @@ export declare const env: {
         readonly warmupMarkets: string[];
         readonly warmupLimit: number;
     };
+    readonly mandiFallback: {
+        readonly enabled: boolean;
+        readonly maxAgeDays: number;
+        readonly freshnessRecentDays: number;
+        readonly freshnessOldDays: number;
+        readonly allowDistrict: boolean;
+        readonly allowState: boolean;
+        readonly backgroundRefresh: boolean;
+        readonly refreshCooldownSeconds: number;
+    };
     readonly dataGovRetry: {
         readonly maxAttempts: number;
         readonly baseDelayMs: number;

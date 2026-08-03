@@ -41,6 +41,7 @@ export const getMandiPrices = async (req, res, next) => {
             source: DATA_SOURCE.dataGovIn,
             fetchedAt: result.fetchedAt,
             cache: result.cache,
+            data: result.data,
         });
     }
     catch (error) {
@@ -66,6 +67,7 @@ const sendGovernmentMandiResponse = (res, result) => {
         source: DATA_SOURCE.dataGovIn,
         fetchedAt: result.fetchedAt,
         cache: result.cache,
+        data: result.data,
     });
 };
 const throwValidationError = (error, message = 'Invalid query parameters') => {

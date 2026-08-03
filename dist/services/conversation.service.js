@@ -17,6 +17,7 @@ const toConversationResult = (formatted, options) => ({
     ...formatted,
     source: options.source,
     cache: options.cache,
+    data: options.data ?? null,
     generatedAt: new Date().toISOString(),
     externalApiCalled: options.externalApiCalled,
 });
@@ -204,10 +205,12 @@ export class ConversationService {
                 prices: mandiResult.prices,
                 requestedLimit: limit,
                 cacheStatus: mandiResult.cache,
+                data: mandiResult.data,
             });
             const result = toConversationResult(formatted, {
                 source: DATA_SOURCE.dataGovIn,
                 cache: mandiResult.cache,
+                data: mandiResult.data,
                 externalApiCalled: true,
             });
             logConversation(controlledParsedMessage, result, options, {
@@ -511,6 +514,7 @@ export class ConversationService {
             prices: mandiResult.prices,
             requestedLimit: limit,
             cacheStatus: mandiResult.cache,
+            data: mandiResult.data,
         });
         if (options.contextKey) {
             this.clearPendingAfterSearch(options.contextKey);
@@ -518,6 +522,7 @@ export class ConversationService {
         return toConversationResult(formatted, {
             source: DATA_SOURCE.dataGovIn,
             cache: mandiResult.cache,
+            data: mandiResult.data,
             externalApiCalled: true,
         });
     }

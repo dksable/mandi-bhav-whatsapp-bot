@@ -10,6 +10,8 @@ export type MandiCacheKeyInput = MandiQuery & {
   category?: MandiCacheCategory | undefined;
 };
 
+export type MandiFallbackIndexLevel = 'exact' | 'district' | 'state';
+
 type CanonicalCacheParts = {
   api: string;
   type: MandiCacheCategory;
@@ -35,7 +37,9 @@ const normalizeToken = (value: string | undefined): string | null => {
   return normalized.length > 0 ? normalized : null;
 };
 
-const canonicalCommodity = (value: string | undefined): string | null => {
+export const canonicalMandiCommodity = (
+  value: string | undefined,
+): string | null => {
   const normalized = normalizeToken(value);
 
   if (!normalized) {
@@ -58,7 +62,7 @@ const canonicalCommodity = (value: string | undefined): string | null => {
   );
 };
 
-const canonicalLocation = (
+export const canonicalMandiLocation = (
   value: string | undefined,
   type?: 'MARKET' | 'DISTRICT' | 'STATE',
 ): string | null => {
@@ -113,10 +117,10 @@ export const buildMandiCacheKey = (input: MandiCacheKeyInput): string => {
   const parts: CanonicalCacheParts = {
     api: API_VERSION,
     type: category,
-    commodity: canonicalCommodity(input.commodity),
-    market: canonicalLocation(input.market, 'MARKET'),
-    district: canonicalLocation(input.district, 'DISTRICT'),
-    state: canonicalLocation(input.state, 'STATE'),
+    commodity: canonicalMandiCommodity(input.commodity),
+    market: canonicalMandiLocation(input.market, 'MARKET'),
+    district: canonicalMandiLocation(input.district, 'DISTRICT'),
+    state: canonicalMandiLocation(input.state, 'STATE'),
     variety: normalizeToken(input.variety),
     grade: normalizeToken(input.grade),
     limit: input.limit,
@@ -187,20 +191,20 @@ export const buildMandiCachePrefix = (
   filters: Partial<MandiQuery> = {},
 ): string => {
   if (category === 'commodity' && filters.commodity) {
-    return `mandi:commodity:api=${API_VERSION}|type=commodity|commodity=${canonicalCommodity(
+    return `mandi:commodity:api=${API_VERSION}|type=commodity|commodity=${canonicalMandiCommodity(
       filters.commodity,
     )}`;
   }
 
   if (category === 'market' && filters.market) {
-    return `mandi:market:api=${API_VERSION}|type=market|market=${canonicalLocation(
+    return `mandi:market:api=${API_VERSION}|type=market|market=${canonicalMandiLocation(
       filters.market,
       'MARKET',
     )}`;
   }
 
   if (category === 'district' && filters.district) {
-    return `mandi:district:api=${API_VERSION}|type=district|district=${canonicalLocation(
+    return `mandi:district:api=${API_VERSION}|type=district|district=${canonicalMandiLocation(
       filters.district,
       'DISTRICT',
     )}`;
@@ -213,10 +217,33 @@ export const describeMandiCacheKey = (
   query: MandiQuery,
 ): Record<string, string | number | null> => ({
   category: getMandiCacheCategory(query),
-  commodity: canonicalCommodity(query.commodity),
-  market: canonicalLocation(query.market, 'MARKET'),
-  district: canonicalLocation(query.district, 'DISTRICT'),
-  state: canonicalLocation(query.state, 'STATE'),
+  commodity: canonicalMandiCommodity(query.commodity),
+  market: canonicalMandiLocation(query.market, 'MARKET'),
+  district: canonicalMandiLocation(query.district, 'DISTRICT'),
+  state: canonicalMandiLocation(query.state, 'STATE'),
   limit: query.limit,
   offset: query.offset,
 });
+
+export const buildMandiFallbackIndexKey = (
+  level: MandiFallbackIndexLevel,
+  query: Partial<MandiQuery>,
+): string => {
+  const commodity = canonicalMandiCommodity(query.commodity);
+  const market = canonicalMandiLocation(query.market, 'MARKET');
+  const district = canonicalMandiLocation(query.district, 'DISTRICT');
+  const state = canonicalMandiLocation(query.state, 'STATE');
+  const variety = normalizeToken(query.variety);
+  const grade = normalizeToken(query.grade);
+
+  return [
+    'mandi-fallback',
+    level,
+    `commodity=${commodity ?? '-'}`,
+    `market=${level === 'exact' ? (market ?? '-') : '-'}`,
+    `district=${level !== 'state' ? (district ?? '-') : '-'}`,
+    `state=${state ?? '-'}`,
+    `variety=${variety ?? '-'}`,
+    `grade=${grade ?? '-'}`,
+  ].join('|');
+};

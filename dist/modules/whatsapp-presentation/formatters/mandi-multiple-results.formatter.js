@@ -30,17 +30,48 @@ export const formatMultipleMandiReply = (input) => {
     if (env.whatsapp.replyShowSource) {
         optionalSections.push(`🇮🇳 ${templates.sourceLabel}: ${GOVERNMENT_SOURCE_LABEL}`);
     }
-    if (env.whatsapp.replyShowFreshnessNote && input.cacheStatus === 'STALE') {
-        optionalSections.push(templates.staleCacheNote);
-    }
-    else if (env.whatsapp.replyShowFreshnessNote &&
-        shownResults.some((result) => calculateFreshnessState(result.arrivalDate) === 'OLD')) {
-        optionalSections.push(templates.oldDataNote);
-    }
+    optionalSections.push(...buildFreshnessNotes(input, shownResults));
     return {
         message: fitWhatsAppMessageWithinLimit(requiredSections, optionalSections, env.whatsapp.replyMaxCharacters),
         shownResults,
     };
+};
+const buildFreshnessNotes = (input, shownResults) => {
+    if (!env.whatsapp.replyShowFreshnessNote) {
+        return [];
+    }
+    const templates = getPresentationTemplates(input.language);
+    const freshnessStates = shownResults.map((result) => calculateFreshnessState(result.arrivalDate));
+    const hasVeryOld = freshnessStates.includes('VERY_OLD');
+    const hasOld = freshnessStates.includes('OLD');
+    const notes = [];
+    if (input.data?.dataStatus === 'CACHED_FALLBACK' ||
+        input.data?.dataStatus === 'EMPTY_FALLBACK') {
+        if (hasVeryOld) {
+            notes.push(templates.veryOldFallbackNote);
+        }
+        else if (hasOld) {
+            notes.push(templates.oldFallbackNote);
+        }
+        else {
+            notes.push(templates.latestAvailableFallbackNote);
+        }
+        if (input.data.fallbackLevel === 'DISTRICT') {
+            notes.push(templates.districtFallbackNote);
+        }
+        if (input.data.fallbackLevel === 'STATE') {
+            notes.push(templates.stateFallbackNote);
+        }
+        notes.push(templates.publishUpdateNote);
+        return notes;
+    }
+    if (input.cacheStatus === 'STALE') {
+        notes.push(templates.staleCacheNote);
+    }
+    else if (hasOld || hasVeryOld) {
+        notes.push(templates.oldDataNote);
+    }
+    return notes;
 };
 const formatResultSection = (price, index, language) => {
     const templates = getPresentationTemplates(language);

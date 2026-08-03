@@ -68,10 +68,10 @@ describe('WhatsAppPresentationService', () => {
     );
     expect(
       calculateFreshnessState('30/07/2026', new Date('2026-07-31T06:00:00Z')),
-    ).toBe('RECENT');
+    ).toBe('LATEST_AVAILABLE');
     expect(
       calculateFreshnessState('20/07/2026', new Date('2026-07-31T06:00:00Z')),
-    ).toBe('OLD');
+    ).toBe('VERY_OLD');
   });
 
   it('formats a Hindi single result with modal price and source date', () => {
@@ -152,5 +152,64 @@ describe('WhatsAppPresentationService', () => {
         MessageLanguage.HINDI,
       ),
     ).toContain('मंडी भाव सेवा');
+  });
+
+  it('shows latest-available fallback note for 1 to 3 day cached fallback', () => {
+    const message = whatsappPresentationService.formatSingleMandiResult({
+      ...input(MessageLanguage.HINGLISH),
+      results: [
+        price({
+          arrivalDate: '02/08/2026',
+        }),
+      ],
+      data: {
+        dataStatus: 'CACHED_FALLBACK',
+        freshness: 'LATEST_AVAILABLE',
+        dataDate: '02/08/2026',
+        fallbackReason: 'API_TIMEOUT',
+        fallbackLevel: 'EXACT',
+        fallbackAgeDays: 1,
+      },
+    });
+
+    expect(message).toContain('Aaj ka updated record abhi available nahi hai');
+    expect(message).toContain('latest available mandi record');
+    expect(message).not.toContain('2 PM');
+  });
+
+  it('shows old-data warning for 4 to 7 day cached fallback', () => {
+    const message = whatsappPresentationService.formatSingleMandiResult({
+      ...input(MessageLanguage.HINGLISH, [
+        price({
+          arrivalDate: '29/07/2026',
+        }),
+      ]),
+      data: {
+        dataStatus: 'CACHED_FALLBACK',
+        freshness: 'OLD',
+        dataDate: '29/07/2026',
+        fallbackReason: 'API_UNAVAILABLE',
+        fallbackLevel: 'EXACT',
+        fallbackAgeDays: 5,
+      },
+    });
+
+    expect(message).toContain('record kuch din purana hai');
+  });
+
+  it('clearly discloses district fallback', () => {
+    const message = whatsappPresentationService.formatMultipleMandiResults({
+      ...input(MessageLanguage.ENGLISH),
+      data: {
+        dataStatus: 'CACHED_FALLBACK',
+        freshness: 'LATEST_AVAILABLE',
+        dataDate: '30/07/2026',
+        fallbackReason: 'API_UNAVAILABLE',
+        fallbackLevel: 'DISTRICT',
+        fallbackAgeDays: 1,
+      },
+    }).message;
+
+    expect(message).toContain('same district');
   });
 });

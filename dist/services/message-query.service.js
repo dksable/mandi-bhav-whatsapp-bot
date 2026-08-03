@@ -181,6 +181,7 @@ export class MessageQueryService {
                 source: DATA_SOURCE.dataGovIn,
                 cache: mandiResult.cache,
                 fetchedAt: mandiResult.fetchedAt,
+                data: mandiResult.data,
             },
         };
     }

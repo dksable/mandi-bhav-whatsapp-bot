@@ -16,6 +16,12 @@ export type WhatsAppPresentationTemplates = {
   unit: string;
   oldDataNote: string;
   staleCacheNote: string;
+  latestAvailableFallbackNote: string;
+  oldFallbackNote: string;
+  veryOldFallbackNote: string;
+  districtFallbackNote: string;
+  stateFallbackNote: string;
+  publishUpdateNote: string;
   moreRecords: (count: number) => string;
   exactMarketSuggestion: string;
   noDataTitle: string;

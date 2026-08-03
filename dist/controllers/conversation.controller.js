@@ -41,6 +41,7 @@ export const respondToConversationController = async (req, res, next) => {
             requestId: req.requestId,
             source: result.source,
             cache: result.cache,
+            data: result.data,
             generatedAt: result.generatedAt,
         });
     }

@@ -1,10 +1,15 @@
-import type { CacheStatus } from '../../../types/mandi.types.js';
+import type {
+  CacheStatus,
+  MandiDataMetadata,
+  MandiFallbackLevel,
+  MandiFreshness,
+} from '../../../types/mandi.types.js';
 import type { MessageLanguage } from '../../../types/message.types.js';
 
 export type WhatsAppPresentationLanguage =
   MessageLanguage.HINDI | MessageLanguage.HINGLISH | MessageLanguage.ENGLISH;
 
-export type FreshnessState = 'TODAY' | 'RECENT' | 'OLD' | 'UNKNOWN';
+export type FreshnessState = MandiFreshness;
 
 export type NormalizedMandiReplyPrice = {
   commodity: string;
@@ -29,6 +34,8 @@ export type MandiReplyInput = {
   totalCount: number;
   source: 'data.gov.in';
   cacheStatus?: CacheStatus | undefined;
+  data?: MandiDataMetadata | undefined;
+  fallbackLevel?: MandiFallbackLevel | undefined;
   requestedMarket?: string | null | undefined;
   requestedDistrict?: string | null | undefined;
   requestedState?: string | null | undefined;

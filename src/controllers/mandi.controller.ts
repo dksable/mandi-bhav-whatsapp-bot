@@ -73,6 +73,7 @@ export const getMandiPrices: RequestHandler = async (req, res, next) => {
         source: DATA_SOURCE.dataGovIn,
         fetchedAt: result.fetchedAt,
         cache: result.cache,
+        data: result.data,
       },
     );
   } catch (error) {
@@ -109,6 +110,7 @@ const sendGovernmentMandiResponse = (
       source: DATA_SOURCE.dataGovIn,
       fetchedAt: result.fetchedAt,
       cache: result.cache,
+      data: result.data,
     },
   );
 };

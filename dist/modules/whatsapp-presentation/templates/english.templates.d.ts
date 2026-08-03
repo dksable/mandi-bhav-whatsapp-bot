@@ -11,6 +11,12 @@ export declare const englishPresentationTemplates: {
     readonly unit: "per quintal";
     readonly oldDataNote: "ℹ️ This is the latest available record. The data date is shown above.";
     readonly staleCacheNote: "ℹ️ This is a recently available record. The data date is shown above.";
+    readonly latestAvailableFallbackNote: "ℹ️ Today's updated record is not available yet.\nThis is the latest available mandi record.";
+    readonly oldFallbackNote: "⚠️ This record is a few days old. The data date is shown above.";
+    readonly veryOldFallbackNote: "⚠️ This record may be quite old. Please do not treat it as the current price. Try again later.";
+    readonly districtFallbackNote: "ℹ️ An exact cached record for the requested market was not found. Showing the latest available record from the same district.";
+    readonly stateFallbackNote: "ℹ️ An exact cached record for the requested market/district was not found. Showing the latest available record from the same state.";
+    readonly publishUpdateNote: "New data will update automatically after it is published by the mandi.";
     readonly moreRecords: (count: number) => string;
     readonly exactMarketSuggestion: "Send the exact market name for a specific result.";
     readonly noDataTitle: "🔎 *No mandi-price record was found*";

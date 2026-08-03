@@ -3,11 +3,17 @@ import { DataGovClient } from '../clients/dataGov.client.js';
 import { mapDataGovRecordToMandiPrice } from '../mappers/mandi.mapper.js';
 import { mandiCacheService } from './mandi-cache.service.js';
 import type {
+  MandiDataMetadata,
   MandiPrice,
   MandiPricesResult,
   MandiQuery,
 } from '../types/mandi.types.js';
 import { logger } from '../utils/logger.js';
+import {
+  calculateMandiAgeDays,
+  calculateMandiFreshness,
+  getLatestMandiDataDate,
+} from '../utils/mandi-freshness.js';
 
 type ServiceOptions = {
   requestId: string;
@@ -110,6 +116,21 @@ const sortMandiPrices = (
     );
   });
 
+export const buildMandiDataMetadata = (
+  prices: MandiPrice[],
+): MandiDataMetadata => {
+  const dataDate = getLatestMandiDataDate(prices);
+
+  return {
+    dataStatus: 'FRESH',
+    freshness: calculateMandiFreshness(dataDate),
+    dataDate,
+    fallbackReason: null,
+    fallbackLevel: null,
+    fallbackAgeDays: calculateMandiAgeDays(dataDate),
+  };
+};
+
 export class MandiService {
   public constructor(
     private readonly dataGovClient: DataGovPriceClient = new DataGovClient(),
@@ -167,6 +188,7 @@ export class MandiService {
       offset: normalizedQuery.offset,
       cache: 'MISS',
       fetchedAt: new Date().toISOString(),
+      data: buildMandiDataMetadata(prices),
     };
 
     logger.info('Mandi prices normalized', {

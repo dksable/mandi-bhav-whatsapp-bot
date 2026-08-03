@@ -3,6 +3,7 @@ import { DataGovClient } from '../clients/dataGov.client.js';
 import { mapDataGovRecordToMandiPrice } from '../mappers/mandi.mapper.js';
 import { mandiCacheService } from './mandi-cache.service.js';
 import { logger } from '../utils/logger.js';
+import { calculateMandiAgeDays, calculateMandiFreshness, getLatestMandiDataDate, } from '../utils/mandi-freshness.js';
 const normalizeSearchQuery = (query) => ({
     ...(query.commodity ? { commodity: query.commodity.trim() } : {}),
     ...(query.market ? { market: query.market.trim() } : {}),
@@ -60,6 +61,17 @@ const sortMandiPrices = (prices, query) => [...prices].sort((left, right) => {
         left.district.localeCompare(right.district) ||
         left.market.localeCompare(right.market));
 });
+export const buildMandiDataMetadata = (prices) => {
+    const dataDate = getLatestMandiDataDate(prices);
+    return {
+        dataStatus: 'FRESH',
+        freshness: calculateMandiFreshness(dataDate),
+        dataDate,
+        fallbackReason: null,
+        fallbackLevel: null,
+        fallbackAgeDays: calculateMandiAgeDays(dataDate),
+    };
+};
 export class MandiService {
     dataGovClient;
     constructor(dataGovClient = new DataGovClient()) {
@@ -102,6 +114,7 @@ export class MandiService {
             offset: normalizedQuery.offset,
             cache: 'MISS',
             fetchedAt: new Date().toISOString(),
+            data: buildMandiDataMetadata(prices),
         };
         logger.info('Mandi prices normalized', {
             requestId: options.requestId,

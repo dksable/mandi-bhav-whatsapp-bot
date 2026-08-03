@@ -123,6 +123,30 @@ const envSchema = z
       .positive()
       .max(100)
       .default(5),
+    MANDI_FALLBACK_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    MANDI_FALLBACK_MAX_AGE_DAYS: z.coerce.number().int().positive().default(7),
+    MANDI_FRESHNESS_RECENT_DAYS: z.coerce.number().int().positive().default(3),
+    MANDI_FRESHNESS_OLD_DAYS: z.coerce.number().int().positive().default(7),
+    MANDI_FALLBACK_ALLOW_DISTRICT: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    MANDI_FALLBACK_ALLOW_STATE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    MANDI_FALLBACK_BACKGROUND_REFRESH: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    MANDI_FALLBACK_REFRESH_COOLDOWN_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(120),
     DATA_GOV_RETRY_MAX_ATTEMPTS: z.coerce
       .number()
       .int()
@@ -464,6 +488,17 @@ export const env = {
       .map((value) => value.trim())
       .filter(Boolean),
     warmupLimit: parsedEnv.data.MANDI_CACHE_WARMUP_LIMIT,
+  },
+  mandiFallback: {
+    enabled: parsedEnv.data.MANDI_FALLBACK_ENABLED,
+    maxAgeDays: parsedEnv.data.MANDI_FALLBACK_MAX_AGE_DAYS,
+    freshnessRecentDays: parsedEnv.data.MANDI_FRESHNESS_RECENT_DAYS,
+    freshnessOldDays: parsedEnv.data.MANDI_FRESHNESS_OLD_DAYS,
+    allowDistrict: parsedEnv.data.MANDI_FALLBACK_ALLOW_DISTRICT,
+    allowState: parsedEnv.data.MANDI_FALLBACK_ALLOW_STATE,
+    backgroundRefresh: parsedEnv.data.MANDI_FALLBACK_BACKGROUND_REFRESH,
+    refreshCooldownSeconds:
+      parsedEnv.data.MANDI_FALLBACK_REFRESH_COOLDOWN_SECONDS,
   },
   dataGovRetry: {
     maxAttempts: parsedEnv.data.DATA_GOV_RETRY_MAX_ATTEMPTS,

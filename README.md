@@ -103,6 +103,14 @@ MANDI_CACHE_WARMUP_ENABLED=false
 MANDI_CACHE_WARMUP_COMMODITIES=
 MANDI_CACHE_WARMUP_MARKETS=
 MANDI_CACHE_WARMUP_LIMIT=5
+MANDI_FALLBACK_ENABLED=true
+MANDI_FALLBACK_MAX_AGE_DAYS=7
+MANDI_FRESHNESS_RECENT_DAYS=3
+MANDI_FRESHNESS_OLD_DAYS=7
+MANDI_FALLBACK_ALLOW_DISTRICT=true
+MANDI_FALLBACK_ALLOW_STATE=false
+MANDI_FALLBACK_BACKGROUND_REFRESH=true
+MANDI_FALLBACK_REFRESH_COOLDOWN_SECONDS=120
 
 DATA_GOV_RETRY_MAX_ATTEMPTS=3
 DATA_GOV_RETRY_BASE_DELAY_MS=500
@@ -268,6 +276,31 @@ npm run reply-ui:test -- multiple
 
 See `docs/whatsapp-reply-ui-architecture.md` and
 `docs/whatsapp-reply-ui-testing.md`.
+
+## Latest Available Fallback
+
+When data.gov.in times out, returns a temporary upstream failure, or returns an
+empty response for a canonical query, the bot can use the latest successful
+cached mandi-price record instead of immediately sending a service unavailable
+reply.
+
+Fallback order:
+
+- Exact market cache.
+- District cache, with a clear WhatsApp disclosure.
+- State cache only when `MANDI_FALLBACK_ALLOW_STATE=true`.
+
+Freshness labels:
+
+- `TODAY`: 0 days old.
+- `LATEST_AVAILABLE`: 1 to `MANDI_FRESHNESS_RECENT_DAYS`.
+- `OLD`: after recent threshold up to `MANDI_FRESHNESS_OLD_DAYS`.
+- `VERY_OLD`: older than the old threshold, shown only when within configured
+  max fallback age.
+
+The fallback reply always shows the actual data date. It does not claim a fixed
+publish time; new data is described as updating automatically after the mandi
+publishes it.
 
 Render notes:
 

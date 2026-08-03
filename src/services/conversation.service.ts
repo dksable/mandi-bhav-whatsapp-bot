@@ -31,7 +31,11 @@ import {
   type ConversationResult,
   type FormattedConversationResponse,
 } from '../types/conversation.types.js';
-import type { CacheStatus, MandiPricesResult } from '../types/mandi.types.js';
+import type {
+  CacheStatus,
+  MandiDataMetadata,
+  MandiPricesResult,
+} from '../types/mandi.types.js';
 import {
   MessageIntent,
   type MissingField,
@@ -96,12 +100,14 @@ const toConversationResult = (
   options: {
     source: 'data.gov.in' | null;
     cache: CacheStatus | null;
+    data?: MandiDataMetadata | null | undefined;
     externalApiCalled: boolean;
   },
 ): ConversationResult => ({
   ...formatted,
   source: options.source,
   cache: options.cache,
+  data: options.data ?? null,
   generatedAt: new Date().toISOString(),
   externalApiCalled: options.externalApiCalled,
 });
@@ -362,10 +368,12 @@ export class ConversationService {
         prices: mandiResult.prices,
         requestedLimit: limit,
         cacheStatus: mandiResult.cache,
+        data: mandiResult.data,
       });
       const result = toConversationResult(formatted, {
         source: DATA_SOURCE.dataGovIn,
         cache: mandiResult.cache,
+        data: mandiResult.data,
         externalApiCalled: true,
       });
 
@@ -776,6 +784,7 @@ export class ConversationService {
       prices: mandiResult.prices,
       requestedLimit: limit,
       cacheStatus: mandiResult.cache,
+      data: mandiResult.data,
     });
 
     if (options.contextKey) {
@@ -785,6 +794,7 @@ export class ConversationService {
     return toConversationResult(formatted, {
       source: DATA_SOURCE.dataGovIn,
       cache: mandiResult.cache,
+      data: mandiResult.data,
       externalApiCalled: true,
     });
   }

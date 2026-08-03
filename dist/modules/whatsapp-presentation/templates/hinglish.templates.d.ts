@@ -11,6 +11,12 @@ export declare const hinglishPresentationTemplates: {
     readonly unit: "per quintal";
     readonly oldDataNote: "ℹ️ Ye latest available record hai. Data date upar di gayi hai.";
     readonly staleCacheNote: "ℹ️ Ye recently available record hai. Data date upar di gayi hai.";
+    readonly latestAvailableFallbackNote: "ℹ️ Aaj ka updated record abhi available nahi hai.\nYe latest available mandi record hai.";
+    readonly oldFallbackNote: "⚠️ Ye record kuch din purana hai. Data date upar di gayi hai.";
+    readonly veryOldFallbackNote: "⚠️ Ye record kaafi purana ho sakta hai. Isse current bhav na maanein. Kripya thodi der baad dobara try karein.";
+    readonly districtFallbackNote: "ℹ️ Requested mandi ka exact cached record nahi mila. Same district ka latest available record dikhaya gaya hai.";
+    readonly stateFallbackNote: "ℹ️ Requested mandi/district ka exact cached record nahi mila. Same state ka latest available record dikhaya gaya hai.";
+    readonly publishUpdateNote: "Naya data mandi se publish hone ke baad automatically update ho jayega.";
     readonly moreRecords: (count: number) => string;
     readonly exactMarketSuggestion: "Exact mandi ka naam bhejein.";
     readonly noDataTitle: "🔎 *Mandi bhav record nahi mila*";

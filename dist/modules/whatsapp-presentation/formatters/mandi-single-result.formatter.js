@@ -32,13 +32,42 @@ export const formatSingleMandiReply = (input) => {
         ...(env.whatsapp.replyShowSource
             ? [`🇮🇳 ${templates.sourceLabel}: ${GOVERNMENT_SOURCE_LABEL}`]
             : []),
-        ...(env.whatsapp.replyShowFreshnessNote && input.cacheStatus === 'STALE'
-            ? [templates.staleCacheNote]
-            : []),
-        ...(env.whatsapp.replyShowFreshnessNote && freshnessState === 'OLD'
-            ? [templates.oldDataNote]
-            : []),
+        ...buildFreshnessNotes(input, freshnessState),
     ];
     return fitWhatsAppMessageWithinLimit(requiredSections, optionalSections, env.whatsapp.replyMaxCharacters);
+};
+const buildFreshnessNotes = (input, freshnessState) => {
+    if (!env.whatsapp.replyShowFreshnessNote) {
+        return [];
+    }
+    const templates = getPresentationTemplates(input.language);
+    const notes = [];
+    if (input.data?.dataStatus === 'CACHED_FALLBACK' ||
+        input.data?.dataStatus === 'EMPTY_FALLBACK') {
+        if (freshnessState === 'VERY_OLD') {
+            notes.push(templates.veryOldFallbackNote);
+        }
+        else if (freshnessState === 'OLD') {
+            notes.push(templates.oldFallbackNote);
+        }
+        else {
+            notes.push(templates.latestAvailableFallbackNote);
+        }
+        if (input.data.fallbackLevel === 'DISTRICT') {
+            notes.push(templates.districtFallbackNote);
+        }
+        if (input.data.fallbackLevel === 'STATE') {
+            notes.push(templates.stateFallbackNote);
+        }
+        notes.push(templates.publishUpdateNote);
+        return notes;
+    }
+    if (input.cacheStatus === 'STALE') {
+        notes.push(templates.staleCacheNote);
+    }
+    if (freshnessState === 'OLD' || freshnessState === 'VERY_OLD') {
+        notes.push(templates.oldDataNote);
+    }
+    return notes;
 };
 //# sourceMappingURL=mandi-single-result.formatter.js.map

@@ -124,6 +124,8 @@ const toMandiReplyInput = (options, prices) => ({
     totalCount: options.prices.length,
     source: 'data.gov.in',
     cacheStatus: options.cacheStatus,
+    data: options.data,
+    fallbackLevel: options.data?.fallbackLevel,
     requestedMarket: options.parsedMessage.market !== null
         ? getLocationDisplayName(options.parsedMessage.market, options.parsedMessage.language)
         : null,

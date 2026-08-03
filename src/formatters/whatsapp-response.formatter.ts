@@ -11,6 +11,7 @@ import {
 } from './mandi-price.formatter.js';
 import { formatGuidanceResponse } from './guidance.formatter.js';
 import type { CacheStatus, MandiPrice } from '../types/mandi.types.js';
+import type { MandiDataMetadata } from '../types/mandi.types.js';
 import {
   normalizePresentationLanguage,
   whatsappPresentationService,
@@ -31,6 +32,7 @@ type FormatPriceResultOptions = {
   prices: MandiPrice[];
   requestedLimit: number;
   cacheStatus?: CacheStatus | undefined;
+  data?: MandiDataMetadata | undefined;
 };
 
 export type FormatterMetadata = {
@@ -218,6 +220,8 @@ const toMandiReplyInput = (
   totalCount: options.prices.length,
   source: 'data.gov.in',
   cacheStatus: options.cacheStatus,
+  data: options.data,
+  fallbackLevel: options.data?.fallbackLevel,
   requestedMarket:
     options.parsedMessage.market !== null
       ? getLocationDisplayName(

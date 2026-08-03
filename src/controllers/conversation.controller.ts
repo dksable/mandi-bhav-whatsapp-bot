@@ -65,6 +65,7 @@ export const respondToConversationController: RequestHandler = async (
         requestId: req.requestId,
         source: result.source,
         cache: result.cache,
+        data: result.data,
         generatedAt: result.generatedAt,
       },
     );

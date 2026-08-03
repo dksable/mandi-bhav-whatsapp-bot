@@ -32,6 +32,20 @@ const records = [
   },
 ];
 
+const record = (overrides: Partial<(typeof records)[number]> = {}) => ({
+  State: 'Madhya Pradesh',
+  District: 'Indore',
+  Market: 'Indore',
+  Commodity: 'Wheat',
+  Variety: 'Lokwan',
+  Grade: '',
+  Arrival_Date: '30/07/2026',
+  Min_Price: '2350',
+  Max_Price: '2520',
+  Modal_Price: '2440',
+  ...overrides,
+});
+
 describe('MandiService', () => {
   beforeEach(() => {
     clearMandiPriceCache();
@@ -207,5 +221,300 @@ describe('MandiService', () => {
     await service.getMandiPrices(query, { requestId: 'request-2' });
 
     expect(client.fetchMandiPrices).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns and indexes fresh API response with actual arrival date metadata', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi.fn().mockResolvedValue({
+        records: [record({ Arrival_Date: '30/07/2026' })],
+      }),
+    };
+    const service = new MandiService(client);
+
+    const result = await service.getMandiPrices(
+      { commodity: 'Wheat', market: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-fresh' },
+    );
+
+    expect(result.cache).toBe('MISS');
+    expect(result.data).toMatchObject({
+      dataStatus: 'FRESH',
+      freshness: 'LATEST_AVAILABLE',
+      dataDate: '30/07/2026',
+      fallbackReason: null,
+    });
+  });
+
+  it('returns exact cached fallback after timeout and preserves arrival date', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({
+          records: [record({ Arrival_Date: '30/07/2026' })],
+        })
+        .mockRejectedValue(new ExternalServiceError('TIMEOUT')),
+    };
+    const service = new MandiService(client);
+    const query = {
+      commodity: 'Wheat',
+      market: 'Indore',
+      limit: 20,
+      offset: 0,
+    };
+
+    await service.getMandiPrices(query, { requestId: 'request-1' });
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const fallback = await service.getMandiPrices(query, {
+      requestId: 'request-2',
+    });
+
+    expect(fallback.cache).toBe('FALLBACK');
+    expect(fallback.prices[0]?.arrivalDate).toBe('30/07/2026');
+    expect(fallback.data).toMatchObject({
+      dataStatus: 'CACHED_FALLBACK',
+      freshness: 'LATEST_AVAILABLE',
+      dataDate: '30/07/2026',
+      fallbackReason: 'API_TIMEOUT',
+      fallbackLevel: 'EXACT',
+    });
+  });
+
+  it('returns exact cached fallback after upstream 503', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({ records: [record()] })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+    const query = {
+      commodity: 'Wheat',
+      market: 'Indore',
+      limit: 20,
+      offset: 0,
+    };
+
+    await service.getMandiPrices(query, { requestId: 'request-1' });
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const fallback = await service.getMandiPrices(query, {
+      requestId: 'request-2',
+    });
+
+    expect(fallback.cache).toBe('FALLBACK');
+    expect(fallback.data.fallbackReason).toBe('API_UNAVAILABLE');
+  });
+
+  it('returns latest cached result when the fresh API returns empty records', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({ records: [record()] })
+        .mockResolvedValue({ records: [] }),
+    };
+    const service = new MandiService(client);
+    const query = {
+      commodity: 'Wheat',
+      market: 'Indore',
+      limit: 20,
+      offset: 0,
+    };
+
+    await service.getMandiPrices(query, { requestId: 'request-1' });
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const fallback = await service.getMandiPrices(query, {
+      requestId: 'request-2',
+    });
+
+    expect(fallback.cache).toBe('FALLBACK');
+    expect(fallback.data).toMatchObject({
+      dataStatus: 'EMPTY_FALLBACK',
+      fallbackReason: 'EMPTY_RESULT',
+    });
+  });
+
+  it('throws existing service error when no cached fallback exists', async () => {
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+
+    await expect(
+      service.getMandiPrices(
+        { commodity: 'Wheat', market: 'Indore', limit: 20, offset: 0 },
+        { requestId: 'request-no-cache' },
+      ),
+    ).rejects.toThrow(ExternalServiceError);
+  });
+
+  it('does not return fallback older than the configured max age', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({
+          records: [record({ Arrival_Date: '20/07/2026' })],
+        })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+    const query = {
+      commodity: 'Wheat',
+      market: 'Indore',
+      limit: 20,
+      offset: 0,
+    };
+
+    await service.getMandiPrices(query, { requestId: 'request-1' });
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+
+    await expect(
+      service.getMandiPrices(query, { requestId: 'request-2' }),
+    ).rejects.toThrow(ExternalServiceError);
+  });
+
+  it('prioritizes exact market fallback over district fallback', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({
+          records: [record({ Market: 'Sanwer', Modal_Price: '2300' })],
+        })
+        .mockResolvedValueOnce({
+          records: [record({ Market: 'Indore', Modal_Price: '2440' })],
+        })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+
+    await service.getMandiPrices(
+      { commodity: 'Wheat', district: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-district' },
+    );
+    await service.getMandiPrices(
+      { commodity: 'Wheat', market: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-market' },
+    );
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const fallback = await service.getMandiPrices(
+      { commodity: 'Wheat', market: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-fallback' },
+    );
+
+    expect(fallback.prices[0]?.market).toBe('Indore');
+    expect(fallback.data.fallbackLevel).toBe('EXACT');
+  });
+
+  it('uses disclosed district fallback when exact market cache is unavailable', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({
+          records: [record({ Market: 'Sanwer', Modal_Price: '2300' })],
+        })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+
+    await service.getMandiPrices(
+      { commodity: 'Wheat', district: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-district' },
+    );
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const fallback = await service.getMandiPrices(
+      { commodity: 'Wheat', market: 'Indore', limit: 20, offset: 0 },
+      { requestId: 'request-fallback' },
+    );
+
+    expect(fallback.prices[0]?.market).toBe('Sanwer');
+    expect(fallback.data.fallbackLevel).toBe('DISTRICT');
+  });
+
+  it('does not use state fallback by default', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({
+          records: [record({ District: 'Bhopal', Market: 'Bhopal' })],
+        })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+
+    await service.getMandiPrices(
+      { commodity: 'Wheat', state: 'Madhya Pradesh', limit: 20, offset: 0 },
+      { requestId: 'request-state' },
+    );
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+
+    await expect(
+      service.getMandiPrices(
+        {
+          commodity: 'Wheat',
+          market: 'Indore',
+          state: 'Madhya Pradesh',
+          limit: 20,
+          offset: 0,
+        },
+        { requestId: 'request-fallback' },
+      ),
+    ).rejects.toThrow(ExternalServiceError);
+  });
+
+  it('deduplicates fallback background refresh and preserves cached data on failure', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-31T00:00:00.000Z'));
+
+    const client = {
+      fetchMandiPrices: vi
+        .fn()
+        .mockResolvedValueOnce({ records: [record()] })
+        .mockRejectedValue(new ExternalServiceError('UNAVAILABLE')),
+    };
+    const service = new MandiService(client);
+    const query = {
+      commodity: 'Wheat',
+      market: 'Indore',
+      limit: 20,
+      offset: 0,
+    };
+
+    await service.getMandiPrices(query, { requestId: 'request-1' });
+    vi.setSystemTime(new Date('2026-07-31T00:40:01.000Z'));
+    const firstFallback = await service.getMandiPrices(query, {
+      requestId: 'request-2',
+    });
+    await vi.runOnlyPendingTimersAsync();
+    const secondFallback = await service.getMandiPrices(query, {
+      requestId: 'request-3',
+    });
+
+    expect(firstFallback.cache).toBe('FALLBACK');
+    expect(secondFallback.prices).toEqual(firstFallback.prices);
+    expect(client.fetchMandiPrices).toHaveBeenCalledTimes(3);
   });
 });
